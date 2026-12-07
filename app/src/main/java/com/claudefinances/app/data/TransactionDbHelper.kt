@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.claudefinances.app.model.Transaction
+import java.util.Locale
 
 class TransactionDbHelper(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -43,19 +44,34 @@ class TransactionDbHelper(context: Context) :
     private fun migrate(db: SQLiteDatabase, fromVersion: Int, toVersion: Int) {
         for (version in (fromVersion + 1)..toVersion) {
             when (version) {
-                // Add one branch per schema version, e.g. 2 -> migrateToV2(db).
+                2 -> migrateToV2(db)
                 else -> throw IllegalStateException("No migration to database version $version")
             }
         }
     }
 
+    /** Version 2: merchant-to-category rules learnt from your manual changes. */
+    private fun migrateToV2(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS $TABLE_MERCHANT_RULES (" +
+                "merchant_key TEXT PRIMARY KEY, " +
+                "category TEXT NOT NULL, " +
+                "updated_at INTEGER NOT NULL)"
+        )
+    }
+
     fun insertIfNotExists(tx: Transaction): Boolean {
         val db = writableDatabase
+        val category = if (tx.type == "DEBIT") {
+            getRuleCategory(tx.merchant) ?: tx.category
+        } else {
+            tx.category
+        }
         val values = ContentValues().apply {
             put("amount", tx.amount)
             put("type", tx.type)
             put("merchant", tx.merchant)
-            put("category", tx.category)
+            put("category", category)
             put("source", tx.source)
             put("sender", tx.sender)
             put("timestamp", tx.timestamp)
@@ -75,6 +91,33 @@ class TransactionDbHelper(context: Context) :
         val db = writableDatabase
         val values = ContentValues().apply { put("category", newCategory) }
         db.update(TABLE_TRANSACTIONS, values, "id = ?", arrayOf(id.toString()))
+    }
+
+    /** Remembers that [merchant] belongs in [category] for every later transaction. */
+    fun saveMerchantRule(merchant: String, category: String) {
+        val key = merchantKey(merchant)
+        if (key.isEmpty()) return
+        val values = ContentValues().apply {
+            put("merchant_key", key)
+            put("category", category)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_MERCHANT_RULES, null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun getRuleCategory(merchant: String): String? {
+        val key = merchantKey(merchant)
+        if (key.isEmpty()) return null
+        val cursor = readableDatabase.query(
+            TABLE_MERCHANT_RULES,
+            arrayOf("category"),
+            "merchant_key = ?",
+            arrayOf(key),
+            null, null, null
+        )
+        return cursor.use { if (it.moveToFirst()) it.getString(0) else null }
     }
 
     fun deleteById(id: Long) {
@@ -126,7 +169,16 @@ class TransactionDbHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "claude_finances.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_TRANSACTIONS = "transactions"
+        private const val TABLE_MERCHANT_RULES = "merchant_rules"
+
+        /** Lower-case, single-spaced merchant name with stray punctuation trimmed. */
+        fun merchantKey(merchant: String): String =
+            merchant.lowercase(Locale.ROOT)
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .trim('.', ',', '-', ':', ';')
+                .trim()
     }
 }

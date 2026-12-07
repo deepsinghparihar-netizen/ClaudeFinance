@@ -272,7 +272,16 @@ class MainActivity : AppCompatActivity() {
                         AlertDialog.Builder(this)
                             .setTitle("Select Category")
                             .setItems(categories) { _, catIdx ->
-                                db.updateCategory(tx.id, categories[catIdx])
+                                val newCategory = categories[catIdx]
+                                db.updateCategory(tx.id, newCategory)
+                                if (tx.type == "DEBIT") {
+                                    db.saveMerchantRule(tx.merchant, newCategory)
+                                    Toast.makeText(
+                                        this,
+                                        "Later payments to ${tx.merchant} will go under $newCategory.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                                 refreshDashboard()
                             }
                             .show()
