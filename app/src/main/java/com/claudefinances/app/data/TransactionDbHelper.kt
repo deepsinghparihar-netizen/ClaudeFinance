@@ -2,6 +2,7 @@ package com.claudefinances.app.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.claudefinances.app.model.Transaction
@@ -46,6 +47,7 @@ class TransactionDbHelper(context: Context) :
             when (version) {
                 2 -> migrateToV2(db)
                 3 -> migrateToV3(db)
+                4 -> migrateToV4(db)
                 else -> throw IllegalStateException("No migration to database version $version")
             }
         }
@@ -70,8 +72,29 @@ class TransactionDbHelper(context: Context) :
         )
     }
 
+    /**
+     * Version 4: the bank's reference number (UPI ref, UTR, RRN) for duplicate
+     * detection. Existing rows keep their data and simply have no reference.
+     */
+    private fun migrateToV4(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE $TABLE_TRANSACTIONS ADD COLUMN ref_no TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_ref_no ON $TABLE_TRANSACTIONS(ref_no)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_amount_type ON $TABLE_TRANSACTIONS(amount, type)")
+    }
+
+    /**
+     * Saves [tx] unless it is already stored. Besides the exact-message hash, a
+     * payment counts as already stored when:
+     * - another entry has the same reference number, amount and type, or
+     * - an entry from a different source (SMS against email) has the same amount
+     *   and type within [CROSS_SOURCE_WINDOW_MS], and the two reference numbers
+     *   do not contradict each other.
+     * Manual entries are only checked against the hash, so two identical cash
+     * expenses still both count.
+     */
     fun insertIfNotExists(tx: Transaction): Boolean {
         val db = writableDatabase
+        if (tx.source != "MANUAL" && isDuplicate(tx)) return false
         val category = if (tx.type == "DEBIT") {
             getRuleCategory(tx.merchant) ?: tx.category
         } else {
@@ -87,6 +110,7 @@ class TransactionDbHelper(context: Context) :
             put("timestamp", tx.timestamp)
             put("raw_body", tx.rawBody)
             put("unique_hash", tx.uniqueHash)
+            put("ref_no", tx.refNo)
         }
         val rowId = db.insertWithOnConflict(
             TABLE_TRANSACTIONS,
@@ -95,6 +119,39 @@ class TransactionDbHelper(context: Context) :
             SQLiteDatabase.CONFLICT_IGNORE
         )
         return rowId != -1L
+    }
+
+    private fun isDuplicate(tx: Transaction): Boolean {
+        val db = readableDatabase
+        val ref = tx.refNo
+        if (!ref.isNullOrBlank()) {
+            val byRef = db.rawQuery(
+                "SELECT 1 FROM $TABLE_TRANSACTIONS WHERE ref_no = ? AND type = ? " +
+                    "AND ABS(amount - ?) < 0.005 LIMIT 1",
+                arrayOf(ref, tx.type, tx.amount.toString())
+            )
+            if (byRef.use { it.moveToFirst() }) return true
+        }
+
+        val nearby = db.rawQuery(
+            "SELECT ref_no FROM $TABLE_TRANSACTIONS WHERE type = ? AND ABS(amount - ?) < 0.005 " +
+                "AND source != ? AND source != 'MANUAL' AND timestamp BETWEEN ? AND ?",
+            arrayOf(
+                tx.type,
+                tx.amount.toString(),
+                tx.source,
+                (tx.timestamp - CROSS_SOURCE_WINDOW_MS).toString(),
+                (tx.timestamp + CROSS_SOURCE_WINDOW_MS).toString()
+            )
+        )
+        nearby.use {
+            while (it.moveToNext()) {
+                val otherRef = if (it.isNull(0)) null else it.getString(0)
+                val contradicts = !ref.isNullOrBlank() && !otherRef.isNullOrBlank() && ref != otherRef
+                if (!contradicts) return true
+            }
+        }
+        return false
     }
 
     fun updateCategory(id: Long, newCategory: String) {
@@ -187,24 +244,26 @@ class TransactionDbHelper(context: Context) :
             "timestamp DESC"
         )
         cursor.use {
-            while (it.moveToNext()) {
-                list.add(
-                    Transaction(
-                        id = it.getLong(it.getColumnIndexOrThrow("id")),
-                        amount = it.getDouble(it.getColumnIndexOrThrow("amount")),
-                        type = it.getString(it.getColumnIndexOrThrow("type")),
-                        merchant = it.getString(it.getColumnIndexOrThrow("merchant")),
-                        category = it.getString(it.getColumnIndexOrThrow("category")),
-                        source = it.getString(it.getColumnIndexOrThrow("source")),
-                        sender = it.getString(it.getColumnIndexOrThrow("sender")),
-                        timestamp = it.getLong(it.getColumnIndexOrThrow("timestamp")),
-                        rawBody = it.getString(it.getColumnIndexOrThrow("raw_body")),
-                        uniqueHash = it.getString(it.getColumnIndexOrThrow("unique_hash"))
-                    )
-                )
-            }
+            while (it.moveToNext()) list.add(readTransaction(it))
         }
         return list
+    }
+
+    private fun readTransaction(c: Cursor): Transaction {
+        val refIdx = c.getColumnIndex("ref_no")
+        return Transaction(
+            id = c.getLong(c.getColumnIndexOrThrow("id")),
+            amount = c.getDouble(c.getColumnIndexOrThrow("amount")),
+            type = c.getString(c.getColumnIndexOrThrow("type")),
+            merchant = c.getString(c.getColumnIndexOrThrow("merchant")),
+            category = c.getString(c.getColumnIndexOrThrow("category")),
+            source = c.getString(c.getColumnIndexOrThrow("source")),
+            sender = c.getString(c.getColumnIndexOrThrow("sender")),
+            timestamp = c.getLong(c.getColumnIndexOrThrow("timestamp")),
+            rawBody = c.getString(c.getColumnIndexOrThrow("raw_body")),
+            uniqueHash = c.getString(c.getColumnIndexOrThrow("unique_hash")),
+            refNo = if (refIdx >= 0 && !c.isNull(refIdx)) c.getString(refIdx) else null
+        )
     }
 
     fun getTotalDebitSince(startMillis: Long): Double {
@@ -218,10 +277,13 @@ class TransactionDbHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "claude_finances.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val TABLE_TRANSACTIONS = "transactions"
         private const val TABLE_MERCHANT_RULES = "merchant_rules"
         private const val TABLE_BUDGETS = "budgets"
+
+        /** SMS and email alerts for one payment can arrive hours apart. */
+        private const val CROSS_SOURCE_WINDOW_MS = 3L * 60L * 60L * 1000L
 
         /** Lower-case, single-spaced merchant name with stray punctuation trimmed. */
         fun merchantKey(merchant: String): String =

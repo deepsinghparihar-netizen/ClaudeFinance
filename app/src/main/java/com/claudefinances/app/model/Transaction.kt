@@ -10,7 +10,8 @@ data class Transaction(
     val sender: String,
     val timestamp: Long,
     val rawBody: String,
-    val uniqueHash: String
+    val uniqueHash: String,
+    val refNo: String? = null  // bank reference (UPI ref, UTR, RRN) when the alert has one
 )
 
 data class CategorySummary(

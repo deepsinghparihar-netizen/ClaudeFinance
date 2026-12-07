@@ -44,6 +44,12 @@ object TransactionParser {
     private val debitRegexes = debitKeywords.map { wordRegex(it) }
     private val creditRegexes = creditKeywords.map { wordRegex(it) }
 
+    /** Reference numbers such as "UPI Ref No 412345678901", "UTR: N1234..." or "RRN 4123...". */
+    private val refPatterns = listOf(
+        Regex("(?i)(?<![a-z])(?:upi\\s*)?(?:ref(?:erence)?|utr|rrn|txn\\s*id|transaction\\s*id)(?:\\s*(?:no|number|num|id))?\\.?\\s*[:#.\\-]?\\s*([a-z0-9]{6,24})"),
+        Regex("(?i)upi[/:\\s]+(?:dr/|cr/)?([0-9]{10,16})")
+    )
+
     private val ignoreKeywords = listOf(
         "otp", "one time password", "verification code", "is your code",
         "login code", "pre-approved", "loan offer", "win up to", "apply now",
@@ -108,6 +114,7 @@ object TransactionParser {
         val uniqueHash = buildHash(timestamp, amount, type, cleaned)
 
         return Transaction(
+            refNo = extractReference(cleaned),
             amount = amount,
             type = type,
             merchant = merchant,
@@ -161,6 +168,17 @@ object TransactionParser {
         a.last < b.first -> b.first - a.last - 1
         b.last < a.first -> a.first - b.last - 1
         else -> 0
+    }
+
+    /** The first reference-like token that contains at least one digit. */
+    fun extractReference(text: String): String? {
+        for (pattern in refPatterns) {
+            for (match in pattern.findAll(text)) {
+                val candidate = match.groupValues[1]
+                if (candidate.any { it.isDigit() }) return candidate.uppercase(Locale.ROOT)
+            }
+        }
+        return null
     }
 
     private fun extractMerchant(text: String, sender: String): String {
