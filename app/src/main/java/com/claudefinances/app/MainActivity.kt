@@ -26,6 +26,8 @@ import com.claudefinances.app.parser.TransactionParser
 import com.claudefinances.app.sms.SmsTransactionReader
 import com.claudefinances.app.ui.BudgetAdapter
 import com.claudefinances.app.ui.CategoryAdapter
+import com.claudefinances.app.ui.DonutChartView
+import com.claudefinances.app.ui.MonthlyBarChartView
 import com.claudefinances.app.ui.TransactionAdapter
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
@@ -49,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvQuickMonth: TextView
     private lateinit var tvEmptyState: TextView
     private lateinit var tvNoBudgets: TextView
+    private lateinit var donutChart: DonutChartView
+    private lateinit var barChart: MonthlyBarChartView
 
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private var selectedPeriod: Period = Period.MONTH
@@ -83,6 +87,8 @@ class MainActivity : AppCompatActivity() {
         tvQuickMonth = findViewById(R.id.tvQuickMonth)
         tvEmptyState = findViewById(R.id.tvEmptyState)
         tvNoBudgets = findViewById(R.id.tvNoBudgets)
+        donutChart = findViewById(R.id.donutChart)
+        barChart = findViewById(R.id.barChart)
 
         budgetAdapter = BudgetAdapter { status -> showBudgetAmountDialog(status.category) }
         val rvBudgets = findViewById<RecyclerView>(R.id.rvBudgets)
@@ -227,6 +233,9 @@ class MainActivity : AppCompatActivity() {
         }.sortedByDescending { it.fraction }
         budgetAdapter.submitList(budgetStatuses)
         tvNoBudgets.visibility = if (budgetStatuses.isEmpty()) View.VISIBLE else View.GONE
+
+        donutChart.setData(byCategory.map { it.category to it.totalAmount })
+        barChart.setData(lastSixMonths())
 
         categoryAdapter.submitList(byCategory)
         transactionAdapter.submitList(transactions)
@@ -397,6 +406,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .show()
+    }
+
+    /** Spending for the current month and the five before it, oldest first. */
+    private fun lastSixMonths(): List<Pair<String, Double>> {
+        val monthLabel = java.text.SimpleDateFormat("MMM", Locale.UK)
+        val start = Calendar.getInstance().apply {
+            timeInMillis = getStartOfMonthMillis()
+            add(Calendar.MONTH, -5)
+        }
+        return (0 until 6).map {
+            val from = start.timeInMillis
+            val label = monthLabel.format(start.time)
+            start.add(Calendar.MONTH, 1)
+            label to db.getTotalDebitBetween(from, start.timeInMillis)
+        }
     }
 
     private fun getStartOfWeekMillis(): Long {

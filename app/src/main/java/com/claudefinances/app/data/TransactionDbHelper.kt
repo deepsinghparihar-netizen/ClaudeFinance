@@ -275,6 +275,15 @@ class TransactionDbHelper(context: Context) :
         return cursor.use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
     }
 
+    fun getTotalDebitBetween(startMillis: Long, endMillis: Long): Double {
+        val cursor = readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM(amount), 0) FROM $TABLE_TRANSACTIONS " +
+                "WHERE type = 'DEBIT' AND timestamp >= ? AND timestamp < ?",
+            arrayOf(startMillis.toString(), endMillis.toString())
+        )
+        return cursor.use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
+    }
+
     companion object {
         private const val DATABASE_NAME = "claude_finances.db"
         private const val DATABASE_VERSION = 4

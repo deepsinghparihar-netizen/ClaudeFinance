@@ -14,4 +14,6 @@
     <string name="set_budget">Set budget</string>
     <string name="no_budgets">No budgets yet. Tap Set budget to give a category a monthly limit.</string>
     <string name="more_options">More options</string>
+    <string name="spending_by_category">Spending by Category</string>
+    <string name="last_six_months">Last Six Months</string>
 </resources>

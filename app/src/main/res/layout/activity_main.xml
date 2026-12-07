@@ -263,6 +263,43 @@
                     app:strokeWidth="1dp" />
             </LinearLayout>
 
+            <!-- Charts -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="serif"
+                android:text="@string/spending_by_category"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <com.claudefinances.app.ui.DonutChartView
+                android:id="@+id/donutChart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card_amoled"
+                android:padding="18dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="serif"
+                android:text="@string/last_six_months"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <com.claudefinances.app.ui.MonthlyBarChartView
+                android:id="@+id/barChart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card_amoled"
+                android:padding="18dp" />
+
             <!-- Monthly Budgets Section -->
             <LinearLayout
                 android:layout_width="match_parent"
