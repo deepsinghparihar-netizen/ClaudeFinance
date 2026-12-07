@@ -9,6 +9,10 @@ import com.claudefinances.app.model.Transaction
 class TransactionDbHelper(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
+    /**
+     * A fresh install builds the version 1 table, then runs every migration in
+     * order, so new and upgraded installs always end up with the same schema.
+     */
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE " + TABLE_TRANSACTIONS + " (" +
@@ -24,11 +28,25 @@ class TransactionDbHelper(context: Context) :
                 "unique_hash TEXT UNIQUE NOT NULL)"
         )
         db.execSQL("CREATE INDEX idx_timestamp ON $TABLE_TRANSACTIONS(timestamp DESC)")
+        migrate(db, 1, DATABASE_VERSION)
     }
 
+    /**
+     * Upgrades step by step and never drops the transactions table, so saved
+     * history survives every app update. SQLiteOpenHelper already wraps this call
+     * in a transaction, so a failed step rolls back and leaves the old data intact.
+     */
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_TRANSACTIONS")
-        onCreate(db)
+        migrate(db, oldVersion, newVersion)
+    }
+
+    private fun migrate(db: SQLiteDatabase, fromVersion: Int, toVersion: Int) {
+        for (version in (fromVersion + 1)..toVersion) {
+            when (version) {
+                // Add one branch per schema version, e.g. 2 -> migrateToV2(db).
+                else -> throw IllegalStateException("No migration to database version $version")
+            }
+        }
     }
 
     fun insertIfNotExists(tx: Transaction): Boolean {
