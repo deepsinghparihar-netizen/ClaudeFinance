@@ -1,6 +1,7 @@
 package com.claudefinances.app
 
 import android.Manifest
+import android.os.Build
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -26,6 +27,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.claudefinances.app.data.CsvExporter
 import com.claudefinances.app.data.TransactionDbHelper
+import com.claudefinances.app.notify.DailySpendNotifier
 import com.claudefinances.app.model.BudgetStatus
 import com.claudefinances.app.model.CategorySummary
 import com.claudefinances.app.model.Transaction
@@ -36,6 +38,7 @@ import com.claudefinances.app.ui.CategoryAdapter
 import com.claudefinances.app.ui.DonutChartView
 import com.claudefinances.app.ui.MonthlyBarChartView
 import com.claudefinances.app.ui.TransactionAdapter
+import com.claudefinances.app.widget.SpendWidgetProvider
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.snackbar.Snackbar
@@ -83,6 +86,20 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(
                 this,
                 "SMS permission is needed to auto-read bank alerts.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            enableDailyAlert()
+        } else {
+            Toast.makeText(
+                this,
+                "Allow notifications in Settings to get the daily alert.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -275,6 +292,7 @@ class MainActivity : AppCompatActivity() {
         tvEmptyState.setText(if (transactions.isEmpty()) R.string.no_transactions else R.string.no_matches)
         tvEmptyState.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         updateActiveFilterLabel()
+        SpendWidgetProvider.refreshAll(this)
     }
 
     private fun showImportOrAddDialog() {
@@ -457,16 +475,49 @@ class MainActivity : AppCompatActivity() {
     private fun showMoreMenu(anchor: View) {
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, MENU_EXPORT_CSV, 0, "Export CSV")
+        popup.menu.add(0, MENU_DAILY_ALERT, 1, "Daily spent-today alert").apply {
+            isCheckable = true
+            isChecked = DailySpendNotifier.isEnabled(this@MainActivity)
+        }
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_EXPORT_CSV -> {
                     exportCsv()
                     true
                 }
+                MENU_DAILY_ALERT -> {
+                    toggleDailyAlert()
+                    true
+                }
                 else -> false
             }
         }
         popup.show()
+    }
+
+    private fun toggleDailyAlert() {
+        if (DailySpendNotifier.isEnabled(this)) {
+            DailySpendNotifier.setEnabled(this, false)
+            Toast.makeText(this, "Daily alert turned off.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            enableDailyAlert()
+        }
+    }
+
+    private fun enableDailyAlert() {
+        DailySpendNotifier.setEnabled(this, true)
+        Toast.makeText(
+            this,
+            "You'll get a spent-today note around 9 pm each day.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun exportCsv() {
@@ -603,5 +654,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val MENU_EXPORT_CSV = 1
+        private const val MENU_DAILY_ALERT = 2
     }
 }

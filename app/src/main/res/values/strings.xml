@@ -23,4 +23,7 @@
     <string name="filter_min">Minimum</string>
     <string name="filter_max">Maximum</string>
     <string name="no_matches">No transactions match your search or filter.</string>
+    <string name="widget_spent_today">Spent today</string>
+    <string name="widget_month_placeholder">This month: ₹0</string>
+    <string name="widget_description">Today\'s and this month\'s spending</string>
 </resources>
