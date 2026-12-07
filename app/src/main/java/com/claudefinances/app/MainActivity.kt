@@ -5,16 +5,23 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.widget.EditText
+import android.widget.ArrayAdapter
 import android.widget.PopupMenu
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.claudefinances.app.data.CsvExporter
@@ -31,6 +38,7 @@ import com.claudefinances.app.ui.MonthlyBarChartView
 import com.claudefinances.app.ui.TransactionAdapter
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.snackbar.Snackbar
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
@@ -56,6 +64,12 @@ class MainActivity : AppCompatActivity() {
 
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private var selectedPeriod: Period = Period.MONTH
+
+    private var searchQuery = ""
+    private var filterCategory: String? = null
+    private var filterMin: Double? = null
+    private var filterMax: Double? = null
+    private lateinit var tvActiveFilter: TextView
 
     private enum class Period { WEEK, MONTH, ALL }
 
@@ -105,6 +119,24 @@ class MainActivity : AppCompatActivity() {
         val rvTransactions = findViewById<RecyclerView>(R.id.rvTransactions)
         rvTransactions.layoutManager = LinearLayoutManager(this)
         rvTransactions.adapter = transactionAdapter
+        attachSwipeToDelete(rvTransactions)
+
+        tvActiveFilter = findViewById(R.id.tvActiveFilter)
+        tvActiveFilter.setOnClickListener {
+            filterCategory = null
+            filterMin = null
+            filterMax = null
+            refreshDashboard()
+        }
+        findViewById<View>(R.id.btnFilter).setOnClickListener { showFilterDialog() }
+        findViewById<EditText>(R.id.etSearch).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                searchQuery = s?.toString()?.trim().orEmpty()
+                refreshDashboard()
+            }
+        })
 
         findViewById<View>(R.id.btnMore).setOnClickListener { anchor -> showMoreMenu(anchor) }
 
@@ -238,8 +270,11 @@ class MainActivity : AppCompatActivity() {
         barChart.setData(lastSixMonths())
 
         categoryAdapter.submitList(byCategory)
-        transactionAdapter.submitList(transactions)
-        tvEmptyState.visibility = if (transactions.isEmpty()) View.VISIBLE else View.GONE
+        val shown = applySearchAndFilter(transactions)
+        transactionAdapter.submitList(shown)
+        tvEmptyState.setText(if (transactions.isEmpty()) R.string.no_transactions else R.string.no_matches)
+        tvEmptyState.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        updateActiveFilterLabel()
     }
 
     private fun showImportOrAddDialog() {
@@ -292,6 +327,131 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun applySearchAndFilter(list: List<Transaction>): List<Transaction> =
+        list.filter { tx ->
+            (searchQuery.isEmpty() || tx.merchant.contains(searchQuery, ignoreCase = true)) &&
+                (filterCategory == null || tx.category == filterCategory) &&
+                (filterMin == null || tx.amount >= filterMin!!) &&
+                (filterMax == null || tx.amount <= filterMax!!)
+        }
+
+    private fun updateActiveFilterLabel() {
+        val parts = mutableListOf<String>()
+        filterCategory?.let { parts.add(it) }
+        val min = filterMin
+        val max = filterMax
+        when {
+            min != null && max != null -> parts.add("${currencyFormat.format(min)} to ${currencyFormat.format(max)}")
+            min != null -> parts.add("From ${currencyFormat.format(min)}")
+            max != null -> parts.add("Up to ${currencyFormat.format(max)}")
+        }
+        if (parts.isEmpty()) {
+            tvActiveFilter.visibility = View.GONE
+        } else {
+            tvActiveFilter.text = parts.joinToString("  ·  ") + "  ·  Clear"
+            tvActiveFilter.visibility = View.VISIBLE
+        }
+    }
+
+    private fun showFilterDialog() {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_filter, null)
+        val spinner = view.findViewById<Spinner>(R.id.spinnerCategory)
+        val etMin = view.findViewById<EditText>(R.id.etMinAmount)
+        val etMax = view.findViewById<EditText>(R.id.etMaxAmount)
+
+        val options = listOf("All categories") + TransactionParser.ALL_CATEGORIES
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+        spinner.setSelection(filterCategory?.let { options.indexOf(it).coerceAtLeast(0) } ?: 0)
+        filterMin?.let { etMin.setText(String.format(Locale.US, "%.0f", it)) }
+        filterMax?.let { etMax.setText(String.format(Locale.US, "%.0f", it)) }
+
+        AlertDialog.Builder(this)
+            .setTitle("Filter transactions")
+            .setView(view)
+            .setPositiveButton("Apply") { _, _ ->
+                val picked = spinner.selectedItemPosition
+                filterCategory = if (picked <= 0) null else options[picked]
+                filterMin = etMin.text.toString().trim().toDoubleOrNull()
+                filterMax = etMax.text.toString().trim().toDoubleOrNull()
+                refreshDashboard()
+            }
+            .setNeutralButton("Clear") { _, _ ->
+                filterCategory = null
+                filterMin = null
+                filterMax = null
+                refreshDashboard()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun attachSwipeToDelete(recyclerView: RecyclerView) {
+        val background = Paint().apply {
+            color = ContextCompat.getColor(this@MainActivity, R.color.claude_orange_soft)
+        }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ContextCompat.getColor(this@MainActivity, R.color.debit_coral)
+            textSize = 14f * resources.displayMetrics.scaledDensity
+            isFakeBoldText = true
+        }
+        val callback = object : ItemTouchHelper.SimpleCallback(
+            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ) {
+            override fun onMove(
+                rv: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean = false
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val tx = transactionAdapter.itemAt(viewHolder.bindingAdapterPosition)
+                if (tx == null) {
+                    refreshDashboard()
+                } else {
+                    deleteWithUndo(tx)
+                }
+            }
+
+            override fun onChildDraw(
+                c: Canvas,
+                rv: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                dX: Float,
+                dY: Float,
+                actionState: Int,
+                isCurrentlyActive: Boolean
+            ) {
+                val item = viewHolder.itemView
+                if (dX != 0f) {
+                    val left = if (dX > 0) item.left.toFloat() else item.right + dX
+                    val right = if (dX > 0) item.left + dX else item.right.toFloat()
+                    c.drawRect(left, item.top.toFloat(), right, item.bottom - 8f * resources.displayMetrics.density, background)
+                    val text = "Delete"
+                    val textWidth = label.measureText(text)
+                    val y = item.top + (item.height - 8f * resources.displayMetrics.density) / 2f + label.textSize / 3f
+                    val x = if (dX > 0) item.left + 24f * resources.displayMetrics.density
+                    else item.right - 24f * resources.displayMetrics.density - textWidth
+                    c.drawText(text, x, y, label)
+                }
+                super.onChildDraw(c, rv, viewHolder, dX, dY, actionState, isCurrentlyActive)
+            }
+        }
+        ItemTouchHelper(callback).attachToRecyclerView(recyclerView)
+    }
+
+    private fun deleteWithUndo(tx: Transaction) {
+        db.deleteById(tx.id)
+        refreshDashboard()
+        Snackbar.make(
+            findViewById(android.R.id.content),
+            "Deleted ${tx.merchant} (${currencyFormat.format(tx.amount)})",
+            Snackbar.LENGTH_LONG
+        ).setAction("Undo") {
+            db.restore(tx)
+            refreshDashboard()
+        }.setActionTextColor(ContextCompat.getColor(this, R.color.claude_orange)).show()
     }
 
     private fun showMoreMenu(anchor: View) {
@@ -399,10 +559,7 @@ class MainActivity : AppCompatActivity() {
                             .setPositiveButton("OK", null)
                             .show()
                     }
-                    2 -> {
-                        db.deleteById(tx.id)
-                        refreshDashboard()
-                    }
+                    2 -> deleteWithUndo(tx)
                 }
             }
             .show()

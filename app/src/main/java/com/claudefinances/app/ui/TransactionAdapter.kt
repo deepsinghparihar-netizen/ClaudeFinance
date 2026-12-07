@@ -50,6 +50,8 @@ class TransactionAdapter(
         holder.itemView.setOnClickListener { onClick(tx) }
     }
 
+    fun itemAt(position: Int): Transaction? = items.getOrNull(position)
+
     override fun getItemCount(): Int = items.size
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {

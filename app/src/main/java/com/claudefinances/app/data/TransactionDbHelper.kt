@@ -226,6 +226,26 @@ class TransactionDbHelper(context: Context) :
         return result
     }
 
+    /** Puts back a deleted transaction exactly as it was, same id included, for Undo. */
+    fun restore(tx: Transaction) {
+        val values = ContentValues().apply {
+            put("id", tx.id)
+            put("amount", tx.amount)
+            put("type", tx.type)
+            put("merchant", tx.merchant)
+            put("category", tx.category)
+            put("source", tx.source)
+            put("sender", tx.sender)
+            put("timestamp", tx.timestamp)
+            put("raw_body", tx.rawBody)
+            put("unique_hash", tx.uniqueHash)
+            put("ref_no", tx.refNo)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_TRANSACTIONS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
+    }
+
     fun deleteById(id: Long) {
         val db = writableDatabase
         db.delete(TABLE_TRANSACTIONS, "id = ?", arrayOf(id.toString()))

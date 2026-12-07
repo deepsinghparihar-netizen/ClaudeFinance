@@ -16,4 +16,11 @@
     <string name="more_options">More options</string>
     <string name="spending_by_category">Spending by Category</string>
     <string name="last_six_months">Last Six Months</string>
+    <string name="search_merchants">Search merchants</string>
+    <string name="filter">Filter</string>
+    <string name="filter_category">Category</string>
+    <string name="filter_amount">Amount in ₹</string>
+    <string name="filter_min">Minimum</string>
+    <string name="filter_max">Maximum</string>
+    <string name="no_matches">No transactions match your search or filter.</string>
 </resources>
