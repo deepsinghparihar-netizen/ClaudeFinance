@@ -14,8 +14,8 @@ object SpendSummary {
         val db = TransactionDbHelper(context.applicationContext)
         return try {
             Totals(
-                today = db.getTotalDebitSince(startOfToday()),
-                month = db.getTotalDebitSince(startOfMonth())
+                today = db.getTotalsBetween(startOfToday()).spent,
+                month = db.getTotalsBetween(startOfMonth()).spent
             )
         } finally {
             db.close()

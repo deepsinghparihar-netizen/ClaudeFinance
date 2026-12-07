@@ -26,6 +26,8 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.claudefinances.app.data.CsvExporter
+import com.claudefinances.app.data.Ledger
+import com.claudefinances.app.model.TxKind
 import com.claudefinances.app.data.TransactionDbHelper
 import com.claudefinances.app.notify.DailySpendNotifier
 import com.claudefinances.app.model.BudgetStatus
@@ -73,6 +75,7 @@ class MainActivity : AppCompatActivity() {
     private var filterMin: Double? = null
     private var filterMax: Double? = null
     private lateinit var tvActiveFilter: TextView
+    private var showHidden = false
 
     private enum class Period { WEEK, MONTH, ALL }
 
@@ -249,12 +252,14 @@ class MainActivity : AppCompatActivity() {
             Period.ALL -> 0L
         }
 
-        val transactions = db.getTransactionsSince(periodStart)
-        val totalDebit = transactions.filter { it.type == "DEBIT" }.sumOf { it.amount }
-        val totalCredit = transactions.filter { it.type == "CREDIT" }.sumOf { it.amount }
+        val neighbours = db.getTransactionsSince(periodStart - Ledger.BILL_MATCH_WINDOW_MS)
+        val transactions = neighbours.filter { it.timestamp >= periodStart }
+        val totals = Ledger.totals(neighbours, periodStart)
+        val totalDebit = totals.spent
+        val totalCredit = totals.moneyIn
 
-        val weekSpent = db.getTotalDebitSince(weekStart)
-        val monthSpent = db.getTotalDebitSince(monthStart)
+        val weekSpent = db.getTotalsBetween(weekStart).spent
+        val monthSpent = db.getTotalsBetween(monthStart).spent
 
         tvPeriodSpentLabel.text = when (selectedPeriod) {
             Period.WEEK -> "Total Spent • This Week"
@@ -266,17 +271,14 @@ class MainActivity : AppCompatActivity() {
         tvQuickWeek.text = currencyFormat.format(weekSpent)
         tvQuickMonth.text = currencyFormat.format(monthSpent)
 
-        val byCategory = transactions
-            .filter { it.type == "DEBIT" }
-            .groupBy { it.category }
-            .map { (cat, txs) ->
-                val sum = txs.sumOf { it.amount }
+        val byCategory = Ledger.spendingByCategory(neighbours, periodStart)
+            .map { (cat, sum) ->
                 val pct = if (totalDebit > 0.0) ((sum / totalDebit) * 100.0).roundToInt() else 0
                 CategorySummary(cat, sum, pct)
             }
             .sortedByDescending { it.totalAmount }
 
-        val monthByCategory = db.getDebitByCategorySince(monthStart)
+        val monthByCategory = db.getSpendingByCategorySince(monthStart)
         val budgetStatuses = db.getBudgets().map { (category, limit) ->
             BudgetStatus(category, monthByCategory[category] ?: 0.0, limit)
         }.sortedByDescending { it.fraction }
@@ -287,7 +289,7 @@ class MainActivity : AppCompatActivity() {
         barChart.setData(lastSixMonths())
 
         categoryAdapter.submitList(byCategory)
-        val shown = applySearchAndFilter(transactions)
+        val shown = applySearchAndFilter(transactions.filter { showHidden || it.kind != TxKind.IGNORED })
         transactionAdapter.submitList(shown)
         tvEmptyState.setText(if (transactions.isEmpty()) R.string.no_transactions else R.string.no_matches)
         tvEmptyState.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
@@ -627,7 +629,7 @@ class MainActivity : AppCompatActivity() {
             val from = start.timeInMillis
             val label = monthLabel.format(start.time)
             start.add(Calendar.MONTH, 1)
-            label to db.getTotalDebitBetween(from, start.timeInMillis)
+            label to db.getTotalsBetween(from, start.timeInMillis).spent
         }
     }
 
