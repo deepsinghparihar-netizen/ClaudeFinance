@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.claudefinances.app.model.Transaction
+import com.claudefinances.app.model.TxKind
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -15,7 +16,7 @@ import java.util.Locale
  */
 object CsvExporter {
 
-    private const val HEADER = "Date,Time,Type,Amount,Merchant,Category,Source,Reference"
+    private const val HEADER = "Date,Time,Type,Kind,Amount,Merchant,Category,Source,Reference"
 
     fun buildShareIntent(context: Context, transactions: List<Transaction>): Intent {
         val dir = File(context.cacheDir, "exports")
@@ -36,6 +37,7 @@ object CsvExporter {
                     dateFormat.format(date),
                     timeFormat.format(date),
                     if (tx.type == "DEBIT") "Debit" else "Credit",
+                    TxKind.label(tx.kind),
                     String.format(Locale.US, "%.2f", tx.amount),
                     tx.merchant,
                     tx.category,

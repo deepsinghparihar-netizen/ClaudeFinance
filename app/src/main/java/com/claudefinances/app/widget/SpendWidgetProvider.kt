@@ -37,7 +37,7 @@ class SpendWidgetProvider : AppWidgetProvider() {
             for (id in ids) {
                 val views = RemoteViews(context.packageName, R.layout.widget_spend).apply {
                     setTextViewText(R.id.widgetToday, SpendSummary.format(totals.today))
-                    setTextViewText(R.id.widgetMonth, "This month: ${SpendSummary.format(totals.month)}")
+                    setTextViewText(R.id.widgetMonth, "This month ${SpendSummary.format(totals.month)}")
                     setOnClickPendingIntent(R.id.widgetRoot, openApp)
                 }
                 manager.updateAppWidget(id, views)

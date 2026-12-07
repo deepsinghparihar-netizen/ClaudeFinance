@@ -4,3 +4,7 @@ app/build/
 local.properties
 .idea/
 *.iml
+
+# Anthropic Sans and Serif are not ours to publish. Copy them here for a local build only.
+app/src/main/assets/fonts/sans.ttf
+app/src/main/assets/fonts/serif.ttf

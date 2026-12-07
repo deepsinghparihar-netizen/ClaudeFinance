@@ -8,8 +8,8 @@ import android.util.AttributeSet
 import android.view.View
 
 /**
- * Spending per month as vertical bars. The latest month is full terracotta and
- * earlier months are dimmed. Drawn by hand on a Canvas, with no chart library.
+ * Spending per month as vertical bars. The latest month is clay and earlier
+ * months are a quiet warm grey. Drawn by hand on a Canvas, with no chart library.
  */
 class MonthlyBarChartView @JvmOverloads constructor(
     context: Context,
@@ -22,10 +22,10 @@ class MonthlyBarChartView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val scaled = resources.displayMetrics.scaledDensity
-    private val chartHeight = 150f * density
+    private val chartHeight = 132f * density
     private val labelSpace = 22f * density
     private val valueSpace = 18f * density
-    private val corner = 6f * density
+    private val corner = 4f * density
 
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ChartPalette.TRACK }
@@ -33,11 +33,14 @@ class MonthlyBarChartView @JvmOverloads constructor(
         color = ChartPalette.TEXT_SECONDARY
         textSize = 12f * scaled
         textAlign = Paint.Align.CENTER
+        typeface = Type.sans(380)
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ChartPalette.TEXT_PRIMARY
         textSize = 11f * scaled
         textAlign = Paint.Align.CENTER
+        typeface = Type.sans(380)
+        fontFeatureSettings = "tnum"
     }
     private val rect = RectF()
 
@@ -76,11 +79,7 @@ class MonthlyBarChartView @JvmOverloads constructor(
             if (value > 0.0) {
                 val barTop = bottom - (value / max * chartHeight).toFloat().coerceAtLeast(corner * 2f)
                 rect.set(centre - barWidth / 2f, barTop, centre + barWidth / 2f, bottom)
-                barPaint.color = if (i == last) {
-                    ChartPalette.TERRACOTTA
-                } else {
-                    ChartPalette.withAlpha(ChartPalette.TERRACOTTA, 0.45f)
-                }
+                barPaint.color = if (i == last) ChartPalette.CLAY else ChartPalette.QUIET_BAR
                 canvas.drawRoundRect(rect, corner, corner, barPaint)
                 canvas.drawText(ChartPalette.compactRupees(value), centre, barTop - 5f * density, valuePaint)
             }

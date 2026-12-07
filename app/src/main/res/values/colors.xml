@@ -1,26 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
+
+<!-- Claude's colours, as used in the Ink Launcher: warm neutrals and clay on true AMOLED black. -->
 <resources>
-    <!-- Pure AMOLED Black Base (Gemini-style OLED black) -->
     <color name="amoled_black">#000000</color>
-    <color name="surface_card">#121110</color>
-    <color name="surface_elevated">#1B1917</color>
-    <color name="border_subtle">#292623</color>
-
-    <!-- Claude Signature Warm Terracotta / Coral Orange -->
+    <!-- surfaces -->
+    <color name="surface_card">#1C1B19</color>      <!-- cards and sheets, used sparingly -->
+    <color name="surface_elevated">#262624</color>  <!-- pressed and selected rows -->
+    <color name="border_subtle">#2A2927</color>     <!-- dividers and bar tracks -->
+    <color name="chip_line">#393937</color>         <!-- thin control borders -->
+    <color name="line_on">#3A3936</color>
+    <color name="box_fill">#242422</color>          <!-- the message box -->
+    <color name="btn_fill">#30302E</color>          <!-- round buttons in the message box -->
+    <!-- clay: focus, the send button, key actions; rare -->
     <color name="claude_orange">#D97757</color>
-    <color name="claude_orange_pressed">#C46344</color>
-    <color name="claude_orange_soft">#261712</color>
-
-    <!-- Warm Editorial Typography Colors -->
-    <color name="text_primary">#F5F2EB</color>
-    <color name="text_secondary">#9B958B</color>
-    <color name="text_muted">#6E6961</color>
-
-    <!-- Financial Semantics (muted to harmonize with warm terracotta) -->
-    <color name="debit_coral">#E5735B</color>
-    <color name="credit_sage">#6BBF8A</color>
-
-    <!-- Budget warnings: amber from 80%, red once over 100% -->
-    <color name="budget_warning">#E8A951</color>
-    <color name="budget_over">#E5484D</color>
+    <color name="claude_orange_pressed">#BA5B3C</color>
+    <color name="claude_orange_soft">#2B1D17</color>
+    <color name="on_clay">#FFFBF5</color>
+    <!-- text -->
+    <color name="text_primary">#F4F3EE</color>
+    <color name="text_name">#E0DED5</color>
+    <color name="text_secondary">#A5A49A</color>
+    <color name="text_muted">#7D7B74</color>
+    <color name="text_hint">#8F8D86</color>
+    <color name="icon_stroke">#E8E6DD</color>
+    <!-- money in: a quiet sage, never louder than the ivory text -->
+    <color name="credit_sage">#9CBF9F</color>
+    <!-- budgets: Claude's kraft from 80%, a muted red once over -->
+    <color name="budget_warning">#D4A27F</color>
+    <color name="budget_over">#E0604F</color>
 </resources>

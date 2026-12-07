@@ -9,8 +9,6 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.claudefinances.app.R
 import com.claudefinances.app.model.BudgetStatus
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.roundToInt
 
 class BudgetAdapter(
@@ -18,7 +16,6 @@ class BudgetAdapter(
 ) : RecyclerView.Adapter<BudgetAdapter.ViewHolder>() {
 
     private var items: List<BudgetStatus> = emptyList()
-    private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
     fun submitList(newItems: List<BudgetStatus>) {
         items = newItems
@@ -28,6 +25,7 @@ class BudgetAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_budget, parent, false)
+        Type.apply(view)
         return ViewHolder(view)
     }
 
@@ -38,24 +36,24 @@ class BudgetAdapter(
 
         holder.tvCategory.text = item.category
         holder.tvAmounts.text =
-            "${currencyFormat.format(item.spent)} of ${currencyFormat.format(item.limit)}"
+            "${Money.rounded(item.spent)} of ${Money.rounded(item.limit)}"
         holder.progress.progress = percent.coerceIn(0, 100)
 
         val (drawableRes, colourRes, status) = when {
             item.fraction > 1.0 -> Triple(
                 R.drawable.bg_progress_over,
                 R.color.budget_over,
-                "Over budget by ${currencyFormat.format(item.spent - item.limit)}"
+                "Over budget by ${Money.rounded(item.spent - item.limit)}"
             )
             item.fraction >= 0.8 -> Triple(
                 R.drawable.bg_progress_warning,
                 R.color.budget_warning,
-                "$percent% used, ${currencyFormat.format(item.limit - item.spent)} left"
+                "$percent% used, ${Money.rounded(item.limit - item.spent)} left"
             )
             else -> Triple(
-                R.drawable.bg_progress_claude,
+                R.drawable.bg_progress_quiet,
                 R.color.text_muted,
-                "$percent% used, ${currencyFormat.format(item.limit - item.spent)} left"
+                "$percent% used, ${Money.rounded(item.limit - item.spent)} left"
             )
         }
         holder.progress.progressDrawable = ContextCompat.getDrawable(context, drawableRes)

@@ -45,7 +45,11 @@ object TxKind {
         IGNORED to "Not a payment (hide it)"
     )
 
-    fun label(kind: String): String = CHOICES.firstOrNull { it.first == kind }?.second ?: "Spending"
+    fun label(kind: String): String = when (kind) {
+        CARD_PAYMENT -> "Credit card bill paid"
+        CARD_REFUND -> "Credit card refund"
+        else -> CHOICES.firstOrNull { it.first == kind }?.second ?: "Spending"
+    }
 }
 
 data class CategorySummary(

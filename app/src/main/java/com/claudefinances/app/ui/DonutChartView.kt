@@ -25,10 +25,10 @@ class DonutChartView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val scaled = resources.displayMetrics.scaledDensity
-    private val ringWidth = 22f * density
+    private val ringWidth = 14f * density
     private val donutSize = 168f * density
-    private val legendRowHeight = 24f * density
-    private val legendTop = 16f * density
+    private val legendRowHeight = 28f * density
+    private val legendTop = 20f * density
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -38,23 +38,28 @@ class DonutChartView @JvmOverloads constructor(
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val totalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ChartPalette.TEXT_PRIMARY
-        textSize = 22f * scaled
+        textSize = 24f * scaled
         textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
+        typeface = Type.serif(24f, 380)
+        fontFeatureSettings = "lnum, tnum"
     }
     private val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ChartPalette.TEXT_SECONDARY
         textSize = 12f * scaled
         textAlign = Paint.Align.CENTER
+        typeface = Type.sans(380)
     }
     private val legendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ChartPalette.TEXT_PRIMARY
-        textSize = 13f * scaled
+        textSize = 14f * scaled
+        typeface = Type.sans(380)
     }
     private val legendValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ChartPalette.TEXT_SECONDARY
         textSize = 13f * scaled
         textAlign = Paint.Align.RIGHT
+        typeface = Type.sans(380)
+        fontFeatureSettings = "tnum"
     }
     private val arcRect = RectF()
 
@@ -90,7 +95,7 @@ class DonutChartView @JvmOverloads constructor(
         if (total <= 0.0) {
             ringPaint.color = ChartPalette.TRACK
             canvas.drawArc(arcRect, 0f, 360f, false, ringPaint)
-            canvas.drawText("No spending yet", cx, cy + captionPaint.textSize / 3f, captionPaint)
+            canvas.drawText("Nothing spent yet", cx, cy + captionPaint.textSize / 3f, captionPaint)
             return
         }
 
@@ -109,7 +114,7 @@ class DonutChartView @JvmOverloads constructor(
         var y = paddingTop + size + legendTop
         val left = paddingLeft.toFloat()
         val right = width - paddingRight.toFloat()
-        val dotRadius = 5f * density
+        val dotRadius = 4f * density
         for (slice in slices) {
             val baseline = y + legendRowHeight / 2f + legendPaint.textSize / 3f
             dotPaint.color = slice.colour

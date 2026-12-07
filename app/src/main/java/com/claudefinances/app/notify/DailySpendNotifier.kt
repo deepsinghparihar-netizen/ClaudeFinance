@@ -91,10 +91,10 @@ object DailySpendNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_claude_spark)
+            .setSmallIcon(R.drawable.ic_stat_clawd)
             .setColor(ContextCompat.getColor(context, R.color.claude_orange))
-            .setContentTitle("Spent today: ${SpendSummary.format(totals.today)}")
-            .setContentText("This month so far: ${SpendSummary.format(totals.month)}")
+            .setContentTitle("Spent today ${SpendSummary.format(totals.today)}")
+            .setContentText("This month so far ${SpendSummary.format(totals.month)}")
             .setContentIntent(openApp)
             .setAutoCancel(true)
             .build()

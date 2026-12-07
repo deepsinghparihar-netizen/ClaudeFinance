@@ -2,22 +2,23 @@ package com.claudefinances.app.ui
 
 import android.graphics.Color
 
-/** Terracotta (#D97757) shades on AMOLED black, shared by both charts. */
+/** Chart colours from Claude's palette: clay once, then warm neutrals. */
 object ChartPalette {
-    const val TERRACOTTA = 0xFFD97757.toInt()
-    const val TRACK = 0xFF1B1917.toInt()
-    const val TEXT_PRIMARY = 0xFFF5F2EB.toInt()
-    const val TEXT_SECONDARY = 0xFF9B958B.toInt()
-    const val TEXT_MUTED = 0xFF6E6961.toInt()
+    const val CLAY = 0xFFD97757.toInt()
+    const val TRACK = 0xFF262624.toInt()
+    const val TEXT_PRIMARY = 0xFFF4F3EE.toInt()
+    const val TEXT_SECONDARY = 0xFFA5A49A.toInt()
+    const val TEXT_MUTED = 0xFF7D7B74.toInt()
+    const val QUIET_BAR = 0xFF3A3936.toInt()
 
-    /** Six steps of the same terracotta, from full strength down to deep and pale tints. */
+    /** The largest share is clay; the rest step down through ivory greys and kraft. */
     val SHADES = intArrayOf(
-        TERRACOTTA,
-        0xFFE9A58D.toInt(),
-        0xFFB25A3D.toInt(),
-        0xFFF3CBBB.toInt(),
-        0xFF8A4127.toInt(),
-        0xFF5E2D1C.toInt()
+        CLAY,
+        0xFFC3C2B7.toInt(),
+        0xFFD4A27F.toInt(),
+        0xFF8F8D86.toInt(),
+        0xFF5E5D59.toInt(),
+        0xFF3A3936.toInt()
     )
 
     fun withAlpha(colour: Int, alpha: Float): Int =

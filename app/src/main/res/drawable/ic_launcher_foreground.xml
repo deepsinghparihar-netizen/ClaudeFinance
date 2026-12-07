@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#D97757"
-        android:pathData="M51.5,24h5v24l17,-17 3.5,3.5 -17,17H84v5H60l17,17 -3.5,3.5 -17,-17V84h-5V60l-17,17 -3.5,-3.5 17,-17H24v-5h24l-17,-17 3.5,-3.5 17,17z" />
+<!-- Clawd, centred in the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="38">
+        <path android:fillColor="#D97757" android:pathData="M8,0h32v24h-32zM0,8h8v8h-8zM40,8h8v8h-8zM8,24h4v8h-4zM16,24h4v8h-4zM28,24h4v8h-4zM36,24h4v8h-4z" />
+        <path android:fillColor="#BE684D" android:pathData="M0,14h2v2h-2zM46,14h2v2h-2z" />
+        <path android:fillColor="#141413" android:pathData="M12,4h4v4h-4zM32,4h4v4h-4z" />
+    </group>
 </vector>

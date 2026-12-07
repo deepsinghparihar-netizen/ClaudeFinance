@@ -1,25 +1,22 @@
 package com.claudefinances.app
 
 import android.Manifest
-import android.os.Build
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
-import android.view.LayoutInflater
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.ArrayAdapter
-import android.widget.PopupMenu
-import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -27,25 +24,28 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.claudefinances.app.data.CsvExporter
 import com.claudefinances.app.data.Ledger
-import com.claudefinances.app.model.TxKind
 import com.claudefinances.app.data.TransactionDbHelper
-import com.claudefinances.app.notify.DailySpendNotifier
 import com.claudefinances.app.model.BudgetStatus
 import com.claudefinances.app.model.CategorySummary
 import com.claudefinances.app.model.Transaction
+import com.claudefinances.app.model.TxKind
+import com.claudefinances.app.notify.DailySpendNotifier
 import com.claudefinances.app.parser.TransactionParser
 import com.claudefinances.app.sms.SmsTransactionReader
 import com.claudefinances.app.ui.BudgetAdapter
 import com.claudefinances.app.ui.CategoryAdapter
 import com.claudefinances.app.ui.DonutChartView
+import com.claudefinances.app.ui.Money
 import com.claudefinances.app.ui.MonthlyBarChartView
+import com.claudefinances.app.ui.Sheet
 import com.claudefinances.app.ui.TransactionAdapter
+import com.claudefinances.app.ui.Type
 import com.claudefinances.app.widget.SpendWidgetProvider
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.snackbar.Snackbar
-import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
@@ -54,27 +54,30 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var db: TransactionDbHelper
     private lateinit var categoryAdapter: CategoryAdapter
+    private lateinit var cardCategoryAdapter: CategoryAdapter
     private lateinit var transactionAdapter: TransactionAdapter
     private lateinit var budgetAdapter: BudgetAdapter
 
+    private lateinit var root: View
+    private lateinit var composer: View
+    private lateinit var etComposer: EditText
     private lateinit var tvPeriodSpentLabel: TextView
     private lateinit var tvPeriodSpent: TextView
-    private lateinit var tvPeriodCredit: TextView
-    private lateinit var tvQuickWeek: TextView
-    private lateinit var tvQuickMonth: TextView
+    private lateinit var tvHeroSub: TextView
+    private lateinit var cardSection: View
+    private lateinit var tvCardSpent: TextView
+    private lateinit var tvCardDetail: TextView
     private lateinit var tvEmptyState: TextView
     private lateinit var tvNoBudgets: TextView
+    private lateinit var tvActiveFilter: TextView
     private lateinit var donutChart: DonutChartView
     private lateinit var barChart: MonthlyBarChartView
 
-    private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private var selectedPeriod: Period = Period.MONTH
-
     private var searchQuery = ""
     private var filterCategory: String? = null
     private var filterMin: Double? = null
     private var filterMax: Double? = null
-    private lateinit var tvActiveFilter: TextView
     private var showHidden = false
 
     private enum class Period { WEEK, MONTH, ALL }
@@ -82,58 +85,56 @@ class MainActivity : AppCompatActivity() {
     private val smsPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val granted = results[Manifest.permission.READ_SMS] == true
-        if (granted) {
-            runSmsScan()
-        } else {
-            Toast.makeText(
-                this,
-                "SMS permission is needed to auto-read bank alerts.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        if (results[Manifest.permission.READ_SMS] == true) runSmsScan()
+        else say("Allow SMS access so I can read your bank messages.")
     }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            enableDailyAlert()
-        } else {
-            Toast.makeText(
-                this,
-                "Allow notifications in Settings to get the daily alert.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        if (granted) enableDailyAlert()
+        else say("Allow notifications in Settings to get the daily note.")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Type.init(this)
         setContentView(R.layout.activity_main)
-
         db = TransactionDbHelper(this)
 
+        root = findViewById(R.id.root)
+        composer = findViewById(R.id.composer)
+        etComposer = findViewById(R.id.etComposer)
         tvPeriodSpentLabel = findViewById(R.id.tvPeriodSpentLabel)
         tvPeriodSpent = findViewById(R.id.tvPeriodSpent)
-        tvPeriodCredit = findViewById(R.id.tvPeriodCredit)
-        tvQuickWeek = findViewById(R.id.tvQuickWeek)
-        tvQuickMonth = findViewById(R.id.tvQuickMonth)
+        tvHeroSub = findViewById(R.id.tvHeroSub)
+        cardSection = findViewById(R.id.cardSection)
+        tvCardSpent = findViewById(R.id.tvCardSpent)
+        tvCardDetail = findViewById(R.id.tvCardDetail)
         tvEmptyState = findViewById(R.id.tvEmptyState)
         tvNoBudgets = findViewById(R.id.tvNoBudgets)
+        tvActiveFilter = findViewById(R.id.tvActiveFilter)
         donutChart = findViewById(R.id.donutChart)
         barChart = findViewById(R.id.barChart)
+        Type.apply(root)
 
-        budgetAdapter = BudgetAdapter { status -> showBudgetAmountDialog(status.category) }
-        val rvBudgets = findViewById<RecyclerView>(R.id.rvBudgets)
-        rvBudgets.layoutManager = LinearLayoutManager(this)
-        rvBudgets.adapter = budgetAdapter
+        budgetAdapter = BudgetAdapter { status -> showBudgetAmountSheet(status.category) }
+        findViewById<RecyclerView>(R.id.rvBudgets).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = budgetAdapter
+        }
         findViewById<View>(R.id.btnSetBudget).setOnClickListener { showBudgetCategoryPicker() }
 
         categoryAdapter = CategoryAdapter()
-        val rvCategories = findViewById<RecyclerView>(R.id.rvCategories)
-        rvCategories.layoutManager = LinearLayoutManager(this)
-        rvCategories.adapter = categoryAdapter
+        findViewById<RecyclerView>(R.id.rvCategories).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = categoryAdapter
+        }
+        cardCategoryAdapter = CategoryAdapter()
+        findViewById<RecyclerView>(R.id.rvCardCategories).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = cardCategoryAdapter
+        }
 
         transactionAdapter = TransactionAdapter { tx -> showTransactionOptions(tx) }
         val rvTransactions = findViewById<RecyclerView>(R.id.rvTransactions)
@@ -141,32 +142,24 @@ class MainActivity : AppCompatActivity() {
         rvTransactions.adapter = transactionAdapter
         attachSwipeToDelete(rvTransactions)
 
-        tvActiveFilter = findViewById(R.id.tvActiveFilter)
         tvActiveFilter.setOnClickListener {
             filterCategory = null
             filterMin = null
             filterMax = null
             refreshDashboard()
         }
-        findViewById<View>(R.id.btnFilter).setOnClickListener { showFilterDialog() }
-        findViewById<EditText>(R.id.etSearch).addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                searchQuery = s?.toString()?.trim().orEmpty()
-                refreshDashboard()
-            }
+        findViewById<View>(R.id.btnFilter).setOnClickListener { showFilterSheet() }
+        findViewById<EditText>(R.id.etSearch).addTextChangedListener(afterChange {
+            searchQuery = it.trim()
+            refreshDashboard()
         })
 
-        findViewById<View>(R.id.btnMore).setOnClickListener { anchor -> showMoreMenu(anchor) }
-
-        findViewById<MaterialButton>(R.id.btnScanSms).setOnClickListener {
-            checkPermissionAndScan()
-        }
-
-        findViewById<MaterialButton>(R.id.btnImportAdd).setOnClickListener {
-            showImportOrAddDialog()
-        }
+        findViewById<View>(R.id.btnMore).setOnClickListener { showMoreSheet() }
+        findViewById<View>(R.id.btnPlus).setOnClickListener { showPlusSheet() }
+        findViewById<View>(R.id.btnReadSms).setOnClickListener { checkPermissionAndScan() }
+        val btnSend = findViewById<View>(R.id.btnSend)
+        btnSend.setOnClickListener { submitComposer() }
+        etComposer.addTextChangedListener(afterChange { btnSend.isEnabled = it.isNotBlank() })
 
         findViewById<ChipGroup>(R.id.chipGroupPeriod).setOnCheckedStateChangeListener { _, checkedIds ->
             selectedPeriod = when (checkedIds.firstOrNull()) {
@@ -177,71 +170,184 @@ class MainActivity : AppCompatActivity() {
             refreshDashboard()
         }
 
-        handleSharedEmailIntent(intent)
+        handleSharedText(intent)
         refreshDashboard()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleSharedEmailIntent(intent)
+        handleSharedText(intent)
     }
 
-    private fun handleSharedEmailIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-            val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: "Email Alert"
-            val parsed = TransactionParser.parse(
-                body = "$subject $sharedText",
-                sender = subject,
+    private fun afterChange(block: (String) -> Unit) = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(s: Editable?) = block(s?.toString().orEmpty())
+    }
+
+    /** A short note above the message box, in the app's own type. */
+    private fun say(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
+        val bar = Snackbar.make(root, text, Snackbar.LENGTH_LONG).setAnchorView(composer)
+        if (action != null && onAction != null) {
+            bar.setAction(action) { onAction() }
+            bar.setActionTextColor(ContextCompat.getColor(this, R.color.claude_orange))
+        }
+        bar.view.background = GradientDrawable().apply {
+            setColor(ContextCompat.getColor(this@MainActivity, R.color.surface_elevated))
+            cornerRadius = 14f * resources.displayMetrics.density
+        }
+        bar.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
+            typeface = Type.sans(380)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            maxLines = 3
+        }
+        bar.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_action)?.apply {
+            typeface = Type.sans(500)
+            isAllCaps = false
+        }
+        bar.show()
+    }
+
+    // ---- Adding payments ----
+
+    private fun handleSharedText(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()
+        val parsed = TransactionParser.parse(
+            body = "$subject $text".trim(),
+            sender = subject.ifEmpty { "Shared" },
+            timestamp = System.currentTimeMillis(),
+            source = "EMAIL"
+        )
+        if (parsed != null) {
+            db.insertIfNotExists(parsed)
+            refreshDashboard()
+            say("Saved ${Money.format(parsed.amount)}, ${parsed.merchant}. ${TxKind.label(parsed.kind)}.")
+        } else {
+            say("I couldn't find a payment in what you shared.")
+        }
+    }
+
+    private val quickAmountFirst = Regex("""^\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s+(.{1,60})$""", RegexOption.IGNORE_CASE)
+    private val quickAmountLast = Regex("""^\s*(.{1,60}?)\s+(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*$""", RegexOption.IGNORE_CASE)
+
+    /** "450 lunch" or "lunch 450" is a quick cash entry; anything longer is read as a bank message. */
+    private fun submitComposer() {
+        val text = etComposer.text.toString().trim()
+        if (text.isEmpty()) return
+        val short = text.length <= 60 && !text.contains('\n')
+        val quick = if (short) {
+            quickAmountFirst.find(text)?.let { it.groupValues[1] to it.groupValues[2] }
+                ?: quickAmountLast.find(text)?.let { it.groupValues[2] to it.groupValues[1] }
+        } else null
+
+        val saved: Transaction? = if (quick != null) {
+            val amount = quick.first.replace(",", "").toDoubleOrNull()
+            if (amount != null && amount > 0.0) addManual(amount, quick.second) else null
+        } else {
+            TransactionParser.parse(
+                body = text,
+                sender = "Pasted",
                 timestamp = System.currentTimeMillis(),
                 source = "EMAIL"
-            )
-            if (parsed != null) {
-                db.insertIfNotExists(parsed)
-                Toast.makeText(
-                    this,
-                    "Imported ${currencyFormat.format(parsed.amount)} (${parsed.merchant})",
-                    Toast.LENGTH_LONG
-                ).show()
-                refreshDashboard()
-            } else {
-                Toast.makeText(
-                    this,
-                    "Could not detect a transaction amount in the shared email.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+            )?.also { db.insertIfNotExists(it) }
         }
+
+        if (saved == null) {
+            say("I couldn't find a payment in that. For a quick entry, type something like 450 lunch.")
+            return
+        }
+        etComposer.setText("")
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(etComposer.windowToken, 0)
+        refreshDashboard()
+        val note = if (saved.kind == TxKind.SPEND) saved.category else TxKind.label(saved.kind)
+        say("Saved ${Money.format(saved.amount)}, ${saved.merchant}. $note.", "Undo") {
+            db.getTransactionsSince(saved.timestamp - 1000)
+                .firstOrNull { it.uniqueHash == saved.uniqueHash }
+                ?.let { db.deleteById(it.id) }
+            refreshDashboard()
+        }
+    }
+
+    private fun addManual(amount: Double, what: String): Transaction {
+        val merchant = what.trim().replaceFirstChar { it.uppercase() }.ifEmpty { "Cash" }
+        val now = System.currentTimeMillis()
+        val tx = Transaction(
+            amount = amount,
+            type = "DEBIT",
+            merchant = merchant,
+            category = TransactionParser.categorize(merchant),
+            source = "MANUAL",
+            sender = "Manual",
+            timestamp = now,
+            rawBody = "Added by hand: $merchant",
+            uniqueHash = TransactionParser.buildHash(now, amount, "DEBIT", merchant)
+        )
+        db.insertIfNotExists(tx)
+        return tx
+    }
+
+    private fun showPlusSheet() {
+        Sheet(this)
+            .row("Add an expense", "Cash or anything your bank won't message about") { showAddExpenseSheet() }
+            .row("Read bank messages", "Looks through the last 90 days of SMS on this phone") { checkPermissionAndScan() }
+            .row("Paste from clipboard", "Puts a copied bank message or email in the box") { pasteClipboard() }
+            .show()
+    }
+
+    private fun pasteClipboard() {
+        val clip = (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (text.isNullOrBlank()) {
+            say("There's nothing to paste.")
+            return
+        }
+        etComposer.setText(text)
+        etComposer.setSelection(etComposer.text.length)
+        etComposer.requestFocus()
+    }
+
+    private fun showAddExpenseSheet() {
+        val sheet = Sheet(this, "Add an expense")
+        val amount = sheet.field("Amount in ₹", numeric = true)
+        val what = sheet.field("What it was for")
+        sheet.buttons("Save", {
+            val value = amount.text.toString().replace(",", "").trim().toDoubleOrNull()
+            if (value == null || value <= 0.0) {
+                amount.error = "Enter an amount"
+                false
+            } else {
+                val tx = addManual(value, what.text.toString())
+                refreshDashboard()
+                say("Saved ${Money.format(tx.amount)}, ${tx.merchant}.")
+                true
+            }
+        })
+        sheet.show()
+        amount.requestFocus()
     }
 
     private fun checkPermissionAndScan() {
-        val readGranted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.READ_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (readGranted) {
-            runSmsScan()
-        } else {
-            smsPermissionLauncher.launch(
-                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
-            )
-        }
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) runSmsScan()
+        else smsPermissionLauncher.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
     }
 
     private fun runSmsScan() {
-        Toast.makeText(this, "Scanning last 90 days of SMS...", Toast.LENGTH_SHORT).show()
+        say("Reading the last 90 days of bank messages.")
         thread {
             val added = SmsTransactionReader.scanInbox(this, db, daysBack = 90)
             runOnUiThread {
-                Toast.makeText(
-                    this,
-                    if (added > 0) "Added $added new transactions from SMS" else "Up to date (no new bank SMS found)",
-                    Toast.LENGTH_LONG
-                ).show()
+                say(if (added > 0) "Found $added new payments." else "You're up to date. No new bank messages.")
                 refreshDashboard()
             }
         }
     }
+
+    // ---- The dashboard ----
 
     private fun refreshDashboard() {
         val weekStart = getStartOfWeekMillis()
@@ -255,28 +361,32 @@ class MainActivity : AppCompatActivity() {
         val neighbours = db.getTransactionsSince(periodStart - Ledger.BILL_MATCH_WINDOW_MS)
         val transactions = neighbours.filter { it.timestamp >= periodStart }
         val totals = Ledger.totals(neighbours, periodStart)
-        val totalDebit = totals.spent
-        val totalCredit = totals.moneyIn
 
-        val weekSpent = db.getTotalsBetween(weekStart).spent
-        val monthSpent = db.getTotalsBetween(monthStart).spent
-
-        tvPeriodSpentLabel.text = when (selectedPeriod) {
-            Period.WEEK -> "Total Spent • This Week"
-            Period.MONTH -> "Total Spent • This Month"
-            Period.ALL -> "Total Spent • All Time"
+        val when_ = when (selectedPeriod) {
+            Period.WEEK -> "this week"
+            Period.MONTH -> "this month"
+            Period.ALL -> "in total"
         }
-        tvPeriodSpent.text = currencyFormat.format(totalDebit)
-        tvPeriodCredit.text = currencyFormat.format(totalCredit)
-        tvQuickWeek.text = currencyFormat.format(weekSpent)
-        tvQuickMonth.text = currencyFormat.format(monthSpent)
+        tvPeriodSpent.text = Money.rounded(totals.spent)
+        tvPeriodSpentLabel.text = "spent $when_"
+        tvHeroSub.text = listOfNotNull(
+            if (selectedPeriod == Period.MONTH) "${Money.rounded(db.getTotalsBetween(weekStart).spent)} this week" else null,
+            if (totals.moneyIn > 0) "${Money.rounded(totals.moneyIn)} came in" else null,
+            if (totals.invested > 0) "${Money.rounded(totals.invested)} saved or invested" else null
+        ).joinToString("   ·   ")
+        tvHeroSub.visibility = if (tvHeroSub.text.isEmpty()) View.GONE else View.VISIBLE
 
-        val byCategory = Ledger.spendingByCategory(neighbours, periodStart)
-            .map { (cat, sum) ->
-                val pct = if (totalDebit > 0.0) ((sum / totalDebit) * 100.0).roundToInt() else 0
-                CategorySummary(cat, sum, pct)
-            }
-            .sortedByDescending { it.totalAmount }
+        // Card purchases, shown apart
+        val cardByCategory = Ledger.cardByCategory(neighbours, periodStart)
+        cardSection.visibility = if (totals.cardSpent > 0 || cardByCategory.isNotEmpty()) View.VISIBLE else View.GONE
+        tvCardSpent.text = Money.rounded(totals.cardSpent)
+        tvCardDetail.text = "bought on your cards $when_"
+        cardCategoryAdapter.submitList(summaries(cardByCategory, totals.cardSpent).take(5))
+
+        val byCategory = summaries(Ledger.spendingByCategory(neighbours, periodStart), totals.spent)
+        donutChart.setData(byCategory.map { it.category to it.totalAmount })
+        categoryAdapter.submitList(byCategory)
+        barChart.setData(lastSixMonths())
 
         val monthByCategory = db.getSpendingByCategorySince(monthStart)
         val budgetStatuses = db.getBudgets().map { (category, limit) ->
@@ -285,10 +395,6 @@ class MainActivity : AppCompatActivity() {
         budgetAdapter.submitList(budgetStatuses)
         tvNoBudgets.visibility = if (budgetStatuses.isEmpty()) View.VISIBLE else View.GONE
 
-        donutChart.setData(byCategory.map { it.category to it.totalAmount })
-        barChart.setData(lastSixMonths())
-
-        categoryAdapter.submitList(byCategory)
         val shown = applySearchAndFilter(transactions.filter { showHidden || it.kind != TxKind.IGNORED })
         transactionAdapter.submitList(shown)
         tvEmptyState.setText(if (transactions.isEmpty()) R.string.no_transactions else R.string.no_matches)
@@ -297,57 +403,13 @@ class MainActivity : AppCompatActivity() {
         SpendWidgetProvider.refreshAll(this)
     }
 
-    private fun showImportOrAddDialog() {
-        val view = LayoutInflater.from(this).inflate(R.layout.dialog_paste_or_add, null)
-        val etRaw = view.findViewById<EditText>(R.id.etRawMessage)
-        val etMerchant = view.findViewById<EditText>(R.id.etManualMerchant)
-        val etAmount = view.findViewById<EditText>(R.id.etManualAmount)
-
-        AlertDialog.Builder(this)
-            .setTitle("Import Alert or Add Expense")
-            .setView(view)
-            .setPositiveButton("Save") { _, _ ->
-                val rawText = etRaw.text.toString().trim()
-                if (rawText.isNotEmpty()) {
-                    val parsed = TransactionParser.parse(
-                        body = rawText,
-                        sender = "Pasted Alert",
-                        timestamp = System.currentTimeMillis(),
-                        source = "EMAIL"
-                    )
-                    if (parsed != null) {
-                        db.insertIfNotExists(parsed)
-                        Toast.makeText(this, "Parsed & saved: ${parsed.merchant}", Toast.LENGTH_SHORT).show()
-                        refreshDashboard()
-                    } else {
-                        Toast.makeText(this, "Couldn't detect an amount & debit/credit keyword.", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    val merchant = etMerchant.text.toString().trim().ifEmpty { "Cash Expense" }
-                    val amount = etAmount.text.toString().trim().toDoubleOrNull()
-                    if (amount != null && amount > 0.0) {
-                        val now = System.currentTimeMillis()
-                        val tx = Transaction(
-                            amount = amount,
-                            type = "DEBIT",
-                            merchant = merchant,
-                            category = TransactionParser.categorize(merchant),
-                            source = "MANUAL",
-                            sender = "Manual",
-                            timestamp = now,
-                            rawBody = "Manual entry: $merchant",
-                            uniqueHash = TransactionParser.buildHash(now, amount, "DEBIT", merchant)
-                        )
-                        db.insertIfNotExists(tx)
-                        refreshDashboard()
-                    } else {
-                        Toast.makeText(this, "Enter a valid amount or paste an alert.", Toast.LENGTH_SHORT).show()
-                    }
-                }
+    private fun summaries(byCategory: Map<String, Double>, total: Double) =
+        byCategory.filter { it.value > 0.0 }
+            .map { (cat, sum) ->
+                val pct = if (total > 0.0) ((sum / total) * 100.0).roundToInt() else 0
+                CategorySummary(cat, sum, pct)
             }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
+            .sortedByDescending { it.totalAmount }
 
     private fun applySearchAndFilter(list: List<Transaction>): List<Transaction> =
         list.filter { tx ->
@@ -363,9 +425,9 @@ class MainActivity : AppCompatActivity() {
         val min = filterMin
         val max = filterMax
         when {
-            min != null && max != null -> parts.add("${currencyFormat.format(min)} to ${currencyFormat.format(max)}")
-            min != null -> parts.add("From ${currencyFormat.format(min)}")
-            max != null -> parts.add("Up to ${currencyFormat.format(max)}")
+            min != null && max != null -> parts.add("${Money.rounded(min)} to ${Money.rounded(max)}")
+            min != null -> parts.add("From ${Money.rounded(min)}")
+            max != null -> parts.add("Up to ${Money.rounded(max)}")
         }
         if (parts.isEmpty()) {
             tvActiveFilter.visibility = View.GONE
@@ -375,84 +437,90 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showFilterDialog() {
-        val view = LayoutInflater.from(this).inflate(R.layout.dialog_filter, null)
-        val spinner = view.findViewById<Spinner>(R.id.spinnerCategory)
-        val etMin = view.findViewById<EditText>(R.id.etMinAmount)
-        val etMax = view.findViewById<EditText>(R.id.etMaxAmount)
-
-        val options = listOf("All categories") + TransactionParser.ALL_CATEGORIES
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
-        spinner.setSelection(filterCategory?.let { options.indexOf(it).coerceAtLeast(0) } ?: 0)
-        filterMin?.let { etMin.setText(String.format(Locale.US, "%.0f", it)) }
-        filterMax?.let { etMax.setText(String.format(Locale.US, "%.0f", it)) }
-
-        AlertDialog.Builder(this)
-            .setTitle("Filter transactions")
-            .setView(view)
-            .setPositiveButton("Apply") { _, _ ->
-                val picked = spinner.selectedItemPosition
-                filterCategory = if (picked <= 0) null else options[picked]
-                filterMin = etMin.text.toString().trim().toDoubleOrNull()
-                filterMax = etMax.text.toString().trim().toDoubleOrNull()
-                refreshDashboard()
-            }
-            .setNeutralButton("Clear") { _, _ ->
+    private fun showFilterSheet() {
+        val sheet = Sheet(this, "Filter payments")
+            .row("By category", filterCategory ?: "All categories") { showFilterCategorySheet() }
+            .row("By amount", amountRangeText()) { showFilterAmountSheet() }
+        if (filterCategory != null || filterMin != null || filterMax != null) {
+            sheet.row("Clear filters") {
                 filterCategory = null
                 filterMin = null
                 filterMax = null
                 refreshDashboard()
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
+        sheet.show()
+    }
+
+    private fun amountRangeText(): String {
+        val min = filterMin
+        val max = filterMax
+        return when {
+            min != null && max != null -> "${Money.rounded(min)} to ${Money.rounded(max)}"
+            min != null -> "From ${Money.rounded(min)}"
+            max != null -> "Up to ${Money.rounded(max)}"
+            else -> "Any amount"
+        }
+    }
+
+    private fun showFilterCategorySheet() {
+        val sheet = Sheet(this, "Show one category")
+        sheet.row("All categories", selected = filterCategory == null) {
+            filterCategory = null
+            refreshDashboard()
+        }
+        for (cat in TransactionParser.ALL_CATEGORIES) {
+            sheet.row(cat, selected = cat == filterCategory) {
+                filterCategory = cat
+                refreshDashboard()
+            }
+        }
+        sheet.show()
+    }
+
+    private fun showFilterAmountSheet() {
+        val sheet = Sheet(this, "Amount between")
+        val min = sheet.field("From ₹", filterMin?.let { String.format(Locale.US, "%.0f", it) }, numeric = true)
+        val max = sheet.field("Up to ₹", filterMax?.let { String.format(Locale.US, "%.0f", it) }, numeric = true)
+        sheet.buttons("Apply", {
+            filterMin = min.text.toString().trim().toDoubleOrNull()
+            filterMax = max.text.toString().trim().toDoubleOrNull()
+            refreshDashboard()
+            true
+        })
+        sheet.show()
     }
 
     private fun attachSwipeToDelete(recyclerView: RecyclerView) {
+        val d = resources.displayMetrics.density
         val background = Paint().apply {
-            color = ContextCompat.getColor(this@MainActivity, R.color.claude_orange_soft)
+            color = ContextCompat.getColor(this@MainActivity, R.color.surface_card)
         }
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ContextCompat.getColor(this@MainActivity, R.color.debit_coral)
+            color = ContextCompat.getColor(this@MainActivity, R.color.text_secondary)
             textSize = 14f * resources.displayMetrics.scaledDensity
-            isFakeBoldText = true
+            typeface = Type.sans(420)
         }
-        val callback = object : ItemTouchHelper.SimpleCallback(
-            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-        ) {
-            override fun onMove(
-                rv: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-                target: RecyclerView.ViewHolder
-            ): Boolean = false
+        val callback = object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) = false
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val tx = transactionAdapter.itemAt(viewHolder.bindingAdapterPosition)
-                if (tx == null) {
-                    refreshDashboard()
-                } else {
-                    deleteWithUndo(tx)
-                }
+                if (tx == null) refreshDashboard() else deleteWithUndo(tx)
             }
 
             override fun onChildDraw(
-                c: Canvas,
-                rv: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-                dX: Float,
-                dY: Float,
-                actionState: Int,
-                isCurrentlyActive: Boolean
+                c: Canvas, rv: RecyclerView, viewHolder: RecyclerView.ViewHolder,
+                dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
             ) {
                 val item = viewHolder.itemView
                 if (dX != 0f) {
                     val left = if (dX > 0) item.left.toFloat() else item.right + dX
                     val right = if (dX > 0) item.left + dX else item.right.toFloat()
-                    c.drawRect(left, item.top.toFloat(), right, item.bottom - 8f * resources.displayMetrics.density, background)
+                    c.drawRoundRect(left, item.top.toFloat(), right, item.bottom.toFloat(), 12f * d, 12f * d, background)
                     val text = "Delete"
-                    val textWidth = label.measureText(text)
-                    val y = item.top + (item.height - 8f * resources.displayMetrics.density) / 2f + label.textSize / 3f
-                    val x = if (dX > 0) item.left + 24f * resources.displayMetrics.density
-                    else item.right - 24f * resources.displayMetrics.density - textWidth
+                    val y = item.top + item.height / 2f + label.textSize / 3f
+                    val x = if (dX > 0) item.left + 20f * d else item.right - 20f * d - label.measureText(text)
                     c.drawText(text, x, y, label)
                 }
                 super.onChildDraw(c, rv, viewHolder, dX, dY, actionState, isCurrentlyActive)
@@ -464,48 +532,40 @@ class MainActivity : AppCompatActivity() {
     private fun deleteWithUndo(tx: Transaction) {
         db.deleteById(tx.id)
         refreshDashboard()
-        Snackbar.make(
-            findViewById(android.R.id.content),
-            "Deleted ${tx.merchant} (${currencyFormat.format(tx.amount)})",
-            Snackbar.LENGTH_LONG
-        ).setAction("Undo") {
+        say("Deleted ${tx.merchant}, ${Money.format(tx.amount)}.", "Undo") {
             db.restore(tx)
             refreshDashboard()
-        }.setActionTextColor(ContextCompat.getColor(this, R.color.claude_orange)).show()
+        }
     }
 
-    private fun showMoreMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, MENU_EXPORT_CSV, 0, "Export CSV")
-        popup.menu.add(0, MENU_DAILY_ALERT, 1, "Daily spent-today alert").apply {
-            isCheckable = true
-            isChecked = DailySpendNotifier.isEnabled(this@MainActivity)
-        }
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                MENU_EXPORT_CSV -> {
-                    exportCsv()
-                    true
-                }
-                MENU_DAILY_ALERT -> {
-                    toggleDailyAlert()
-                    true
-                }
-                else -> false
+    // ---- Menus ----
+
+    private fun showMoreSheet() {
+        Sheet(this)
+            .row("Export as CSV", "A spreadsheet of every payment, to share or keep") { exportCsv() }
+            .row(
+                "Daily note at 9 pm",
+                if (DailySpendNotifier.isEnabled(this)) "On. Tap to turn off" else "Off. Tap to get what you spent each evening"
+            ) { toggleDailyAlert() }
+            .row(
+                if (showHidden) "Hide entries that aren't payments" else "Show hidden entries",
+                "Offers, reminders and anything you marked as not a payment"
+            ) {
+                showHidden = !showHidden
+                refreshDashboard()
             }
-        }
-        popup.show()
+            .show()
     }
 
     private fun toggleDailyAlert() {
         if (DailySpendNotifier.isEnabled(this)) {
             DailySpendNotifier.setEnabled(this, false)
-            Toast.makeText(this, "Daily alert turned off.", Toast.LENGTH_SHORT).show()
+            say("Daily note turned off.")
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -515,112 +575,108 @@ class MainActivity : AppCompatActivity() {
 
     private fun enableDailyAlert() {
         DailySpendNotifier.setEnabled(this, true)
-        Toast.makeText(
-            this,
-            "You'll get a spent-today note around 9 pm each day.",
-            Toast.LENGTH_LONG
-        ).show()
+        say("You'll get a note of what you spent around 9 pm each day.")
     }
 
     private fun exportCsv() {
         val all = db.getTransactionsSince(0L)
         if (all.isEmpty()) {
-            Toast.makeText(this, "Nothing to export yet.", Toast.LENGTH_SHORT).show()
+            say("There's nothing to export yet.")
             return
         }
         try {
             startActivity(CsvExporter.buildShareIntent(this, all))
         } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't create the CSV file.", Toast.LENGTH_LONG).show()
+            say("I couldn't make the CSV file.")
         }
     }
 
     private fun showBudgetCategoryPicker() {
-        val categories = TransactionParser.ALL_CATEGORIES
-            .filter { it != "Income & Refunds" }
-            .toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Budget for which category?")
-            .setItems(categories) { _, index -> showBudgetAmountDialog(categories[index]) }
-            .setNegativeButton("Cancel", null)
-            .show()
+        val sheet = Sheet(this, "Budget for which category?")
+        val skip = setOf(
+            TransactionParser.INCOME_CATEGORY,
+            TransactionParser.OWN_TRANSFER_CATEGORY,
+            TransactionParser.INVESTMENT_CATEGORY
+        )
+        for (cat in TransactionParser.ALL_CATEGORIES.filter { it !in skip }) {
+            sheet.row(cat) { showBudgetAmountSheet(cat) }
+        }
+        sheet.show()
     }
 
-    private fun showBudgetAmountDialog(category: String) {
+    private fun showBudgetAmountSheet(category: String) {
         val current = db.getBudgets()[category]
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            hint = "Monthly limit in ₹"
-            if (current != null) setText(String.format(Locale.US, "%.0f", current))
+        val sheet = Sheet(this, category)
+            .message("A monthly limit. You'll see a note at 80% and when you go over.")
+        val input = sheet.field("Monthly limit in ₹", current?.let { String.format(Locale.US, "%.0f", it) }, numeric = true)
+        val remove: (() -> Unit)? = if (current == null) null else fun() {
+            db.setBudget(category, 0.0)
+            refreshDashboard()
         }
-        val padding = (20 * resources.displayMetrics.density).roundToInt()
-        val container = android.widget.FrameLayout(this).apply {
-            setPadding(padding, padding / 2, padding, 0)
-            addView(input)
-        }
-        val builder = AlertDialog.Builder(this)
-            .setTitle("Monthly budget: $category")
-            .setMessage("You'll see a warning at 80% and when you go over.")
-            .setView(container)
-            .setPositiveButton("Save") { _, _ ->
-                val amount = input.text.toString().trim().toDoubleOrNull()
-                if (amount != null && amount > 0.0) {
-                    db.setBudget(category, amount)
-                    refreshDashboard()
-                } else {
-                    Toast.makeText(this, "Enter an amount above zero.", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton("Cancel", null)
-        if (current != null) {
-            builder.setNeutralButton("Remove") { _, _ ->
-                db.setBudget(category, 0.0)
+        sheet.buttons("Save", {
+            val amount = input.text.toString().replace(",", "").trim().toDoubleOrNull()
+            if (amount != null && amount > 0.0) {
+                db.setBudget(category, amount)
                 refreshDashboard()
+                true
+            } else {
+                input.error = "Enter an amount above zero"
+                false
             }
-        }
-        builder.show()
+        }, if (current != null) "Remove" else "Cancel", remove)
+        sheet.show()
     }
 
     private fun showTransactionOptions(tx: Transaction) {
-        val categories = TransactionParser.ALL_CATEGORIES.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("${tx.merchant} (${currencyFormat.format(tx.amount)})")
-            .setItems(arrayOf("Change Category", "View Raw Message", "Delete Transaction")) { _, which ->
-                when (which) {
-                    0 -> {
-                        AlertDialog.Builder(this)
-                            .setTitle("Select Category")
-                            .setItems(categories) { _, catIdx ->
-                                val newCategory = categories[catIdx]
-                                db.updateCategory(tx.id, newCategory)
-                                if (tx.type == "DEBIT") {
-                                    db.saveMerchantRule(tx.merchant, newCategory)
-                                    Toast.makeText(
-                                        this,
-                                        "Later payments to ${tx.merchant} will go under $newCategory.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                                refreshDashboard()
-                            }
-                            .show()
-                    }
-                    1 -> {
-                        AlertDialog.Builder(this)
-                            .setTitle("Original Alert")
-                            .setMessage(tx.rawBody)
-                            .setPositiveButton("OK", null)
-                            .show()
-                    }
-                    2 -> deleteWithUndo(tx)
+        val date = SimpleDateFormat("EEEE d MMMM, h:mm a", Locale.UK).format(Date(tx.timestamp))
+            .replace("AM", "am").replace("PM", "pm")
+        Sheet(this, tx.merchant)
+            .message("${Money.format(tx.amount)}  ·  ${TxKind.label(tx.kind)}\n$date")
+            .row("Change category", tx.category) { showCategoryPicker(tx) }
+            .row("Count this as", TxKind.label(tx.kind)) { showKindPicker(tx) }
+            .row("See the original message") { showRawMessage(tx) }
+            .row("Delete") { deleteWithUndo(tx) }
+            .show()
+    }
+
+    private fun showCategoryPicker(tx: Transaction) {
+        val sheet = Sheet(this, "Category")
+        for (cat in TransactionParser.ALL_CATEGORIES) {
+            sheet.row(cat, selected = cat == tx.category) {
+                db.updateCategory(tx.id, cat)
+                if (tx.kind == TxKind.SPEND || tx.kind == TxKind.CARD_SPEND) {
+                    db.saveMerchantRule(tx.merchant, cat)
+                    say("Done. Later payments to ${tx.merchant} will go under $cat.")
                 }
+                refreshDashboard()
             }
+        }
+        sheet.show()
+    }
+
+    private fun showKindPicker(tx: Transaction) {
+        val sheet = Sheet(this, "Count this as")
+            .message("Only spending and credit card bills add to what you spent. Card purchases are shown apart, so nothing is counted twice.")
+        for ((kind, label) in TxKind.CHOICES) {
+            sheet.row(label, selected = kind == tx.kind) {
+                db.updateKind(tx, kind)
+                refreshDashboard()
+                say("${tx.merchant} now counts as ${label.lowercase(Locale.UK)}.")
+            }
+        }
+        sheet.show()
+    }
+
+    private fun showRawMessage(tx: Transaction) {
+        Sheet(this, "Original message")
+            .message(tx.rawBody)
+            .buttons("Done", { true }, null)
             .show()
     }
 
     /** Spending for the current month and the five before it, oldest first. */
     private fun lastSixMonths(): List<Pair<String, Double>> {
-        val monthLabel = java.text.SimpleDateFormat("MMM", Locale.UK)
+        val monthLabel = SimpleDateFormat("MMM", Locale.UK)
         val start = Calendar.getInstance().apply {
             timeInMillis = getStartOfMonthMillis()
             add(Calendar.MONTH, -5)
@@ -641,6 +697,7 @@ class MainActivity : AppCompatActivity() {
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
         cal.set(Calendar.MILLISECOND, 0)
+        if (cal.timeInMillis > System.currentTimeMillis()) cal.add(Calendar.WEEK_OF_YEAR, -1)
         return cal.timeInMillis
     }
 
@@ -652,10 +709,5 @@ class MainActivity : AppCompatActivity() {
         cal.set(Calendar.SECOND, 0)
         cal.set(Calendar.MILLISECOND, 0)
         return cal.timeInMillis
-    }
-
-    companion object {
-        private const val MENU_EXPORT_CSV = 1
-        private const val MENU_DAILY_ALERT = 2
     }
 }

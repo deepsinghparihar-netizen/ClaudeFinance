@@ -1,9 +1,7 @@
 package com.claudefinances.app.data
 
 import android.content.Context
-import java.text.NumberFormat
 import java.util.Calendar
-import java.util.Locale
 
 /** Today's and this month's spending, shared by the widget and the daily alert. */
 object SpendSummary {
@@ -22,8 +20,7 @@ object SpendSummary {
         }
     }
 
-    fun format(amount: Double): String =
-        NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(amount)
+    fun format(amount: Double): String = com.claudefinances.app.ui.Money.rounded(amount)
 
     fun startOfToday(): Long = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0)
