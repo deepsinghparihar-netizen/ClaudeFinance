@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.claudefinances.app.data.CsvExporter
 import com.claudefinances.app.data.TransactionDbHelper
 import com.claudefinances.app.model.BudgetStatus
 import com.claudefinances.app.model.CategorySummary
@@ -97,6 +99,8 @@ class MainActivity : AppCompatActivity() {
         val rvTransactions = findViewById<RecyclerView>(R.id.rvTransactions)
         rvTransactions.layoutManager = LinearLayoutManager(this)
         rvTransactions.adapter = transactionAdapter
+
+        findViewById<View>(R.id.btnMore).setOnClickListener { anchor -> showMoreMenu(anchor) }
 
         findViewById<MaterialButton>(R.id.btnScanSms).setOnClickListener {
             checkPermissionAndScan()
@@ -281,6 +285,34 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showMoreMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, MENU_EXPORT_CSV, 0, "Export CSV")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_EXPORT_CSV -> {
+                    exportCsv()
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun exportCsv() {
+        val all = db.getTransactionsSince(0L)
+        if (all.isEmpty()) {
+            Toast.makeText(this, "Nothing to export yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(CsvExporter.buildShareIntent(this, all))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Couldn't create the CSV file.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showBudgetCategoryPicker() {
         val categories = TransactionParser.ALL_CATEGORIES
             .filter { it != "Income & Refunds" }
@@ -386,5 +418,9 @@ class MainActivity : AppCompatActivity() {
         cal.set(Calendar.SECOND, 0)
         cal.set(Calendar.MILLISECOND, 0)
         return cal.timeInMillis
+    }
+
+    companion object {
+        private const val MENU_EXPORT_CSV = 1
     }
 }
