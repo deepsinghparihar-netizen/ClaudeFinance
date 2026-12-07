@@ -1,0 +1,20 @@
+package com.claudefinances.app.model
+
+data class Transaction(
+    val id: Long = 0L,
+    val amount: Double,
+    val type: String,          // "DEBIT" or "CREDIT"
+    val merchant: String,
+    val category: String,
+    val source: String,        // "SMS", "EMAIL", or "MANUAL"
+    val sender: String,
+    val timestamp: Long,
+    val rawBody: String,
+    val uniqueHash: String
+)
+
+data class CategorySummary(
+    val category: String,
+    val totalAmount: Double,
+    val percentage: Int
+)

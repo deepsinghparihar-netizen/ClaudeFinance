@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Claude Finances</string>
+    <string name="subtitle_tagline">SMS &amp; Email Expense Intelligence</string>
+    <string name="scan_sms">Scan SMS</string>
+    <string name="paste_or_add">Import / Add</string>
+    <string name="tab_week">This Week</string>
+    <string name="tab_month">This Month</string>
+    <string name="tab_all">All Time</string>
+    <string name="category_breakdown">Where Your Money Goes</string>
+    <string name="recent_transactions">Recent Activity</string>
+    <string name="no_transactions">No transactions yet. Tap Scan SMS or Import / Add to begin tracking.</string>
+</resources>

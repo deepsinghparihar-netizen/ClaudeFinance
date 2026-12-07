@@ -1,0 +1,316 @@
+package com.claudefinances.app
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.claudefinances.app.data.TransactionDbHelper
+import com.claudefinances.app.model.CategorySummary
+import com.claudefinances.app.model.Transaction
+import com.claudefinances.app.parser.TransactionParser
+import com.claudefinances.app.sms.SmsTransactionReader
+import com.claudefinances.app.ui.CategoryAdapter
+import com.claudefinances.app.ui.TransactionAdapter
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.ChipGroup
+import java.text.NumberFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlin.concurrent.thread
+import kotlin.math.roundToInt
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var db: TransactionDbHelper
+    private lateinit var categoryAdapter: CategoryAdapter
+    private lateinit var transactionAdapter: TransactionAdapter
+
+    private lateinit var tvPeriodSpentLabel: TextView
+    private lateinit var tvPeriodSpent: TextView
+    private lateinit var tvPeriodCredit: TextView
+    private lateinit var tvQuickWeek: TextView
+    private lateinit var tvQuickMonth: TextView
+    private lateinit var tvEmptyState: TextView
+
+    private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+    private var selectedPeriod: Period = Period.MONTH
+
+    private enum class Period { WEEK, MONTH, ALL }
+
+    private val smsPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results[Manifest.permission.READ_SMS] == true
+        if (granted) {
+            runSmsScan()
+        } else {
+            Toast.makeText(
+                this,
+                "SMS permission is needed to auto-read bank alerts.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        db = TransactionDbHelper(this)
+
+        tvPeriodSpentLabel = findViewById(R.id.tvPeriodSpentLabel)
+        tvPeriodSpent = findViewById(R.id.tvPeriodSpent)
+        tvPeriodCredit = findViewById(R.id.tvPeriodCredit)
+        tvQuickWeek = findViewById(R.id.tvQuickWeek)
+        tvQuickMonth = findViewById(R.id.tvQuickMonth)
+        tvEmptyState = findViewById(R.id.tvEmptyState)
+
+        categoryAdapter = CategoryAdapter()
+        val rvCategories = findViewById<RecyclerView>(R.id.rvCategories)
+        rvCategories.layoutManager = LinearLayoutManager(this)
+        rvCategories.adapter = categoryAdapter
+
+        transactionAdapter = TransactionAdapter { tx -> showTransactionOptions(tx) }
+        val rvTransactions = findViewById<RecyclerView>(R.id.rvTransactions)
+        rvTransactions.layoutManager = LinearLayoutManager(this)
+        rvTransactions.adapter = transactionAdapter
+
+        findViewById<MaterialButton>(R.id.btnScanSms).setOnClickListener {
+            checkPermissionAndScan()
+        }
+
+        findViewById<MaterialButton>(R.id.btnImportAdd).setOnClickListener {
+            showImportOrAddDialog()
+        }
+
+        findViewById<ChipGroup>(R.id.chipGroupPeriod).setOnCheckedStateChangeListener { _, checkedIds ->
+            selectedPeriod = when (checkedIds.firstOrNull()) {
+                R.id.chipWeek -> Period.WEEK
+                R.id.chipAll -> Period.ALL
+                else -> Period.MONTH
+            }
+            refreshDashboard()
+        }
+
+        handleSharedEmailIntent(intent)
+        refreshDashboard()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleSharedEmailIntent(intent)
+    }
+
+    private fun handleSharedEmailIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+            val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: "Email Alert"
+            val parsed = TransactionParser.parse(
+                body = "$subject $sharedText",
+                sender = subject,
+                timestamp = System.currentTimeMillis(),
+                source = "EMAIL"
+            )
+            if (parsed != null) {
+                db.insertIfNotExists(parsed)
+                Toast.makeText(
+                    this,
+                    "Imported ${currencyFormat.format(parsed.amount)} (${parsed.merchant})",
+                    Toast.LENGTH_LONG
+                ).show()
+                refreshDashboard()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Could not detect a transaction amount in the shared email.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun checkPermissionAndScan() {
+        val readGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.READ_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (readGranted) {
+            runSmsScan()
+        } else {
+            smsPermissionLauncher.launch(
+                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
+            )
+        }
+    }
+
+    private fun runSmsScan() {
+        Toast.makeText(this, "Scanning last 90 days of SMS...", Toast.LENGTH_SHORT).show()
+        thread {
+            val added = SmsTransactionReader.scanInbox(this, db, daysBack = 90)
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    if (added > 0) "Added $added new transactions from SMS" else "Up to date (no new bank SMS found)",
+                    Toast.LENGTH_LONG
+                ).show()
+                refreshDashboard()
+            }
+        }
+    }
+
+    private fun refreshDashboard() {
+        val weekStart = getStartOfWeekMillis()
+        val monthStart = getStartOfMonthMillis()
+        val periodStart = when (selectedPeriod) {
+            Period.WEEK -> weekStart
+            Period.MONTH -> monthStart
+            Period.ALL -> 0L
+        }
+
+        val transactions = db.getTransactionsSince(periodStart)
+        val totalDebit = transactions.filter { it.type == "DEBIT" }.sumOf { it.amount }
+        val totalCredit = transactions.filter { it.type == "CREDIT" }.sumOf { it.amount }
+
+        val weekSpent = db.getTotalDebitSince(weekStart)
+        val monthSpent = db.getTotalDebitSince(monthStart)
+
+        tvPeriodSpentLabel.text = when (selectedPeriod) {
+            Period.WEEK -> "Total Spent • This Week"
+            Period.MONTH -> "Total Spent • This Month"
+            Period.ALL -> "Total Spent • All Time"
+        }
+        tvPeriodSpent.text = currencyFormat.format(totalDebit)
+        tvPeriodCredit.text = currencyFormat.format(totalCredit)
+        tvQuickWeek.text = currencyFormat.format(weekSpent)
+        tvQuickMonth.text = currencyFormat.format(monthSpent)
+
+        val byCategory = transactions
+            .filter { it.type == "DEBIT" }
+            .groupBy { it.category }
+            .map { (cat, txs) ->
+                val sum = txs.sumOf { it.amount }
+                val pct = if (totalDebit > 0.0) ((sum / totalDebit) * 100.0).roundToInt() else 0
+                CategorySummary(cat, sum, pct)
+            }
+            .sortedByDescending { it.totalAmount }
+
+        categoryAdapter.submitList(byCategory)
+        transactionAdapter.submitList(transactions)
+        tvEmptyState.visibility = if (transactions.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun showImportOrAddDialog() {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_paste_or_add, null)
+        val etRaw = view.findViewById<EditText>(R.id.etRawMessage)
+        val etMerchant = view.findViewById<EditText>(R.id.etManualMerchant)
+        val etAmount = view.findViewById<EditText>(R.id.etManualAmount)
+
+        AlertDialog.Builder(this)
+            .setTitle("Import Alert or Add Expense")
+            .setView(view)
+            .setPositiveButton("Save") { _, _ ->
+                val rawText = etRaw.text.toString().trim()
+                if (rawText.isNotEmpty()) {
+                    val parsed = TransactionParser.parse(
+                        body = rawText,
+                        sender = "Pasted Alert",
+                        timestamp = System.currentTimeMillis(),
+                        source = "EMAIL"
+                    )
+                    if (parsed != null) {
+                        db.insertIfNotExists(parsed)
+                        Toast.makeText(this, "Parsed & saved: ${parsed.merchant}", Toast.LENGTH_SHORT).show()
+                        refreshDashboard()
+                    } else {
+                        Toast.makeText(this, "Couldn't detect an amount & debit/credit keyword.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    val merchant = etMerchant.text.toString().trim().ifEmpty { "Cash Expense" }
+                    val amount = etAmount.text.toString().trim().toDoubleOrNull()
+                    if (amount != null && amount > 0.0) {
+                        val now = System.currentTimeMillis()
+                        val tx = Transaction(
+                            amount = amount,
+                            type = "DEBIT",
+                            merchant = merchant,
+                            category = TransactionParser.categorize(merchant),
+                            source = "MANUAL",
+                            sender = "Manual",
+                            timestamp = now,
+                            rawBody = "Manual entry: $merchant",
+                            uniqueHash = TransactionParser.buildHash(now, amount, "DEBIT", merchant)
+                        )
+                        db.insertIfNotExists(tx)
+                        refreshDashboard()
+                    } else {
+                        Toast.makeText(this, "Enter a valid amount or paste an alert.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showTransactionOptions(tx: Transaction) {
+        val categories = TransactionParser.ALL_CATEGORIES.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("${tx.merchant} (${currencyFormat.format(tx.amount)})")
+            .setItems(arrayOf("Change Category", "View Raw Message", "Delete Transaction")) { _, which ->
+                when (which) {
+                    0 -> {
+                        AlertDialog.Builder(this)
+                            .setTitle("Select Category")
+                            .setItems(categories) { _, catIdx ->
+                                db.updateCategory(tx.id, categories[catIdx])
+                                refreshDashboard()
+                            }
+                            .show()
+                    }
+                    1 -> {
+                        AlertDialog.Builder(this)
+                            .setTitle("Original Alert")
+                            .setMessage(tx.rawBody)
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                    2 -> {
+                        db.deleteById(tx.id)
+                        refreshDashboard()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun getStartOfWeekMillis(): Long {
+        val cal = Calendar.getInstance()
+        cal.firstDayOfWeek = Calendar.MONDAY
+        cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    private fun getStartOfMonthMillis(): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+}

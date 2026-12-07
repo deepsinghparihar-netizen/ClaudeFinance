@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pure AMOLED Black Base (Gemini-style OLED black) -->
+    <color name="amoled_black">#000000</color>
+    <color name="surface_card">#121110</color>
+    <color name="surface_elevated">#1B1917</color>
+    <color name="border_subtle">#292623</color>
+
+    <!-- Claude Signature Warm Terracotta / Coral Orange -->
+    <color name="claude_orange">#D97757</color>
+    <color name="claude_orange_pressed">#C46344</color>
+    <color name="claude_orange_soft">#261712</color>
+
+    <!-- Warm Editorial Typography Colors -->
+    <color name="text_primary">#F5F2EB</color>
+    <color name="text_secondary">#9B958B</color>
+    <color name="text_muted">#6E6961</color>
+
+    <!-- Financial Semantics (muted to harmonize with warm terracotta) -->
+    <color name="debit_coral">#E5735B</color>
+    <color name="credit_sage">#6BBF8A</color>
+</resources>
