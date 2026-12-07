@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.text.InputType
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
@@ -16,10 +17,12 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.claudefinances.app.data.TransactionDbHelper
+import com.claudefinances.app.model.BudgetStatus
 import com.claudefinances.app.model.CategorySummary
 import com.claudefinances.app.model.Transaction
 import com.claudefinances.app.parser.TransactionParser
 import com.claudefinances.app.sms.SmsTransactionReader
+import com.claudefinances.app.ui.BudgetAdapter
 import com.claudefinances.app.ui.CategoryAdapter
 import com.claudefinances.app.ui.TransactionAdapter
 import com.google.android.material.button.MaterialButton
@@ -35,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var db: TransactionDbHelper
     private lateinit var categoryAdapter: CategoryAdapter
     private lateinit var transactionAdapter: TransactionAdapter
+    private lateinit var budgetAdapter: BudgetAdapter
 
     private lateinit var tvPeriodSpentLabel: TextView
     private lateinit var tvPeriodSpent: TextView
@@ -42,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvQuickWeek: TextView
     private lateinit var tvQuickMonth: TextView
     private lateinit var tvEmptyState: TextView
+    private lateinit var tvNoBudgets: TextView
 
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private var selectedPeriod: Period = Period.MONTH
@@ -75,6 +80,13 @@ class MainActivity : AppCompatActivity() {
         tvQuickWeek = findViewById(R.id.tvQuickWeek)
         tvQuickMonth = findViewById(R.id.tvQuickMonth)
         tvEmptyState = findViewById(R.id.tvEmptyState)
+        tvNoBudgets = findViewById(R.id.tvNoBudgets)
+
+        budgetAdapter = BudgetAdapter { status -> showBudgetAmountDialog(status.category) }
+        val rvBudgets = findViewById<RecyclerView>(R.id.rvBudgets)
+        rvBudgets.layoutManager = LinearLayoutManager(this)
+        rvBudgets.adapter = budgetAdapter
+        findViewById<View>(R.id.btnSetBudget).setOnClickListener { showBudgetCategoryPicker() }
 
         categoryAdapter = CategoryAdapter()
         val rvCategories = findViewById<RecyclerView>(R.id.rvCategories)
@@ -205,6 +217,13 @@ class MainActivity : AppCompatActivity() {
             }
             .sortedByDescending { it.totalAmount }
 
+        val monthByCategory = db.getDebitByCategorySince(monthStart)
+        val budgetStatuses = db.getBudgets().map { (category, limit) ->
+            BudgetStatus(category, monthByCategory[category] ?: 0.0, limit)
+        }.sortedByDescending { it.fraction }
+        budgetAdapter.submitList(budgetStatuses)
+        tvNoBudgets.visibility = if (budgetStatuses.isEmpty()) View.VISIBLE else View.GONE
+
         categoryAdapter.submitList(byCategory)
         transactionAdapter.submitList(transactions)
         tvEmptyState.visibility = if (transactions.isEmpty()) View.VISIBLE else View.GONE
@@ -260,6 +279,52 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun showBudgetCategoryPicker() {
+        val categories = TransactionParser.ALL_CATEGORIES
+            .filter { it != "Income & Refunds" }
+            .toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Budget for which category?")
+            .setItems(categories) { _, index -> showBudgetAmountDialog(categories[index]) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showBudgetAmountDialog(category: String) {
+        val current = db.getBudgets()[category]
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            hint = "Monthly limit in ₹"
+            if (current != null) setText(String.format(Locale.US, "%.0f", current))
+        }
+        val padding = (20 * resources.displayMetrics.density).roundToInt()
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding(padding, padding / 2, padding, 0)
+            addView(input)
+        }
+        val builder = AlertDialog.Builder(this)
+            .setTitle("Monthly budget: $category")
+            .setMessage("You'll see a warning at 80% and when you go over.")
+            .setView(container)
+            .setPositiveButton("Save") { _, _ ->
+                val amount = input.text.toString().trim().toDoubleOrNull()
+                if (amount != null && amount > 0.0) {
+                    db.setBudget(category, amount)
+                    refreshDashboard()
+                } else {
+                    Toast.makeText(this, "Enter an amount above zero.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+        if (current != null) {
+            builder.setNeutralButton("Remove") { _, _ ->
+                db.setBudget(category, 0.0)
+                refreshDashboard()
+            }
+        }
+        builder.show()
     }
 
     private fun showTransactionOptions(tx: Transaction) {

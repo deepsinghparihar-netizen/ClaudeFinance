@@ -19,4 +19,8 @@
     <!-- Financial Semantics (muted to harmonize with warm terracotta) -->
     <color name="debit_coral">#E5735B</color>
     <color name="credit_sage">#6BBF8A</color>
+
+    <!-- Budget warnings: amber from 80%, red once over 100% -->
+    <color name="budget_warning">#E8A951</color>
+    <color name="budget_over">#E5484D</color>
 </resources>

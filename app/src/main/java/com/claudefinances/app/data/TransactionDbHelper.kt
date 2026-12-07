@@ -45,6 +45,7 @@ class TransactionDbHelper(context: Context) :
         for (version in (fromVersion + 1)..toVersion) {
             when (version) {
                 2 -> migrateToV2(db)
+                3 -> migrateToV3(db)
                 else -> throw IllegalStateException("No migration to database version $version")
             }
         }
@@ -57,6 +58,15 @@ class TransactionDbHelper(context: Context) :
                 "merchant_key TEXT PRIMARY KEY, " +
                 "category TEXT NOT NULL, " +
                 "updated_at INTEGER NOT NULL)"
+        )
+    }
+
+    /** Version 3: a monthly spending limit per category. */
+    private fun migrateToV3(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS $TABLE_BUDGETS (" +
+                "category TEXT PRIMARY KEY, " +
+                "monthly_limit REAL NOT NULL)"
         )
     }
 
@@ -120,6 +130,45 @@ class TransactionDbHelper(context: Context) :
         return cursor.use { if (it.moveToFirst()) it.getString(0) else null }
     }
 
+    /** Sets the monthly limit for [category]; zero or less removes the budget. */
+    fun setBudget(category: String, monthlyLimit: Double) {
+        val db = writableDatabase
+        if (monthlyLimit <= 0.0) {
+            db.delete(TABLE_BUDGETS, "category = ?", arrayOf(category))
+            return
+        }
+        val values = ContentValues().apply {
+            put("category", category)
+            put("monthly_limit", monthlyLimit)
+        }
+        db.insertWithOnConflict(TABLE_BUDGETS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun getBudgets(): Map<String, Double> {
+        val result = linkedMapOf<String, Double>()
+        val cursor = readableDatabase.query(
+            TABLE_BUDGETS, arrayOf("category", "monthly_limit"),
+            null, null, null, null, "category ASC"
+        )
+        cursor.use {
+            while (it.moveToNext()) result[it.getString(0)] = it.getDouble(1)
+        }
+        return result
+    }
+
+    fun getDebitByCategorySince(startMillis: Long): Map<String, Double> {
+        val result = mutableMapOf<String, Double>()
+        val cursor = readableDatabase.rawQuery(
+            "SELECT category, SUM(amount) FROM $TABLE_TRANSACTIONS " +
+                "WHERE type = 'DEBIT' AND timestamp >= ? GROUP BY category",
+            arrayOf(startMillis.toString())
+        )
+        cursor.use {
+            while (it.moveToNext()) result[it.getString(0)] = it.getDouble(1)
+        }
+        return result
+    }
+
     fun deleteById(id: Long) {
         val db = writableDatabase
         db.delete(TABLE_TRANSACTIONS, "id = ?", arrayOf(id.toString()))
@@ -169,9 +218,10 @@ class TransactionDbHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "claude_finances.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val TABLE_TRANSACTIONS = "transactions"
         private const val TABLE_MERCHANT_RULES = "merchant_rules"
+        private const val TABLE_BUDGETS = "budgets"
 
         /** Lower-case, single-spaced merchant name with stray punctuation trimmed. */
         fun merchantKey(merchant: String): String =

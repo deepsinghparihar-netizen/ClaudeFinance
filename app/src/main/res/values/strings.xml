@@ -10,4 +10,7 @@
     <string name="category_breakdown">Where Your Money Goes</string>
     <string name="recent_transactions">Recent Activity</string>
     <string name="no_transactions">No transactions yet. Tap Scan SMS or Import / Add to begin tracking.</string>
+    <string name="monthly_budgets">Monthly Budgets</string>
+    <string name="set_budget">Set budget</string>
+    <string name="no_budgets">No budgets yet. Tap Set budget to give a category a monthly limit.</string>
 </resources>

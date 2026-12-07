@@ -18,3 +18,11 @@ data class CategorySummary(
     val totalAmount: Double,
     val percentage: Int
 )
+
+data class BudgetStatus(
+    val category: String,
+    val spent: Double,
+    val limit: Double
+) {
+    val fraction: Double get() = if (limit > 0.0) spent / limit else 0.0
+}
