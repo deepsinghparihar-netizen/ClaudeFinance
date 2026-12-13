@@ -87,7 +87,7 @@ main.fresh>*{animation:rise .34s var(--arrive) both}main.fresh>*:nth-child(2){an
 .card{background:var(--card);border-radius:16px;overflow:hidden}
 ul{list-style:none;margin:0;padding:0}
 li{border-top:1px solid var(--line)}li:first-child{border-top:0}
-li.sel{background:var(--elev)}li[data-id]{scroll-margin-top:190px}
+li.sel{background:var(--elev)}li[data-id]:not(.open){content-visibility:auto;contain-intrinsic-size:auto 124px}li[data-id]{scroll-margin-top:190px}
 .row{display:flex;gap:14px;padding:16px 16px 16px 18px;align-items:flex-start;min-height:52px;user-select:none;-webkit-user-select:none;transition:background .14s}
 .row:active{background:var(--elev)}
 .chk{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:1px 0 0;border:1.5px solid var(--chip);border-radius:50%;background:transparent;position:relative}
@@ -118,12 +118,18 @@ li.used .t{color:var(--t3);text-decoration:line-through;text-decoration-color:va
 .use{background:var(--box);border-radius:14px;padding:12px 14px}.use h4{margin:0 0 3px;font-size:12.5px;font-weight:500;color:var(--clay)}.use p{font-size:15px;line-height:1.5;color:var(--name)}
 .pts{list-style:none;display:flex;flex-direction:column;gap:7px}.pts li{border:0;display:flex;gap:10px;font-size:15px;line-height:1.45;color:var(--name)}.pts li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--clay);flex:none;margin-top:9px}
 .filed{border:0;background:none;padding:0;text-align:left;font-size:13px;color:var(--t3);display:flex;gap:7px;align-items:center;min-height:28px}
-.acts{display:flex;gap:8px}.acts .pill{flex:1;padding:0 8px;height:42px}.acts .pill.sm{flex:none;width:42px;padding:0}
+.acts{display:flex;justify-content:space-between;align-items:center}.acts .icb{width:42px;height:42px}.acts .pill{flex:1;padding:0 8px;height:42px}.acts .pill.sm{flex:none;width:42px;padding:0}
 .acts .pill svg{width:20px;height:20px;fill:var(--icon)}
 .tabs{display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--line);margin-top:2px}
 .tab{border:0;background:none;padding:0;height:44px;font-size:15px;font-weight:500;color:var(--t3);border-bottom:2px solid transparent;margin-bottom:-1px}
 li:not(.tx) .tab[data-tab="sum"],li.tx .tab[data-tab="tx"]{color:var(--t1);border-bottom-color:var(--clay)}
 .tabs .cp{margin-left:auto}
+li.open .row .d{display:none}
+.icb{width:44px;height:44px;border-radius:50%;border:1px solid var(--chip);background:none;display:grid;place-items:center;padding:0;flex:none;transition:transform .12s,background .14s}.icb:active{background:var(--elev);transform:scale(.94)}
+.icb svg,.rt svg{width:20px;height:20px;fill:none;stroke:var(--icon);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.icb.on{border-color:var(--clay)}.icb.on svg{stroke:var(--clay);fill:var(--clay)}
+.rt{border:1px solid var(--chip);background:none;border-radius:999px;height:28px;padding:0 10px 0 7px;display:inline-flex;align-items:center;gap:5px;color:var(--kraft);font-size:12.5px}.rt svg{width:14px;height:14px;stroke:var(--kraft)}
+.banner .icb{border-color:var(--clay)}.banner .icb svg{stroke:var(--clay)}
 .pane{display:flex;flex-direction:column;gap:14px}li.tx .pane.sum,li:not(.tx) .pane.tx{display:none}
 .sumtext{font-size:15.5px;line-height:1.6;color:var(--name)}.h4{margin:0 0 8px;font-size:12.5px;font-weight:500;color:var(--t2)}
 .verb{font-size:15.5px;line-height:1.75;color:var(--name);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
@@ -191,6 +197,23 @@ li.open .detail{grid-template-rows:1fr}
 .buddy{position:fixed;right:max(6px,calc(50vw - 320px + 6px));bottom:14px;z-index:12;width:72px;border:0;background:none;padding:8px 6px 0;min-width:48px;min-height:44px;display:grid;place-items:end center;transition:transform .2s var(--over)}
 .buddy:active{transform:scale(.9)}.buddy.hop{animation:hop .5s var(--over)}
 @keyframes hop{40%{transform:translateY(-10px)}}
+.ptr{position:fixed;top:-44px;left:50%;transform:translate(-50%,0);z-index:20;width:38px;height:38px;border-radius:50%;background:var(--elev);border:1px solid var(--line-on);display:grid;place-items:center;opacity:0;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.ptr svg{width:18px;height:18px;fill:none;stroke:var(--clay);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ptr.spin{transition:transform .2s var(--move)}.ptr.spin svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.card,.panel,.banner{box-shadow:inset 0 0 0 1px #232220}
+.card{border-radius:20px}.panel{border-radius:20px}
+.t{font-family:var(--serif);font-size:17.5px;font-weight:420;letter-spacing:-.01em;line-height:1.3}
+.thumb{border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.thumb .bdg{position:absolute;right:5px;bottom:5px;z-index:1;font-size:10.5px;font-weight:500;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 5px;font-feature-settings:"tnum"}
+.prog{height:2px;background:var(--line);overflow:hidden;border-radius:2px;margin-top:6px}.prog i{display:block;height:100%;width:40%;background:var(--clay);border-radius:2px;animation:prog 1.3s var(--move) infinite}@keyframes prog{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+li.open .pane{animation:rise .26s var(--arrive) both}
+.label{cursor:pointer;user-select:none;-webkit-user-select:none}.label .chev{margin-left:auto;width:16px;height:16px;fill:none;stroke:var(--t3);stroke-width:2;stroke-linecap:round;transition:transform .2s var(--move)}.label.shut .chev{transform:rotate(-90deg)}
+.pick{gap:0}.pick .pill{height:54px;border:0;border-radius:0;justify-content:flex-start;padding:0 12px;margin:0 -12px;font-size:16px;font-weight:380;gap:14px;width:calc(100% + 24px)}
+.pick .pill + .pill{box-shadow:0 -1px 0 var(--line)}.pick .pill svg{width:20px;height:20px;fill:none;stroke:var(--t2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
+.pick .pill.danger{color:var(--red)}.pick .pill.danger svg{stroke:var(--red)}
+.ts{border:0;background:none;padding:0;font:inherit;color:var(--clay);font-feature-settings:"tnum"}
+.stat{display:flex;gap:18px;color:var(--t2);font-size:13.5px}.stat b{display:block;font-family:var(--serif);font-size:22px;font-weight:380;color:var(--t1)}
+@supports (backdrop-filter:blur(8px)){.bar{background:rgba(0,0,0,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}}
 .selbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:11;max-width:616px;margin:0 auto;background:var(--elev);border:1px solid var(--line-on);border-radius:24px;padding:8px;display:none;gap:6px;align-items:center;overflow-x:auto}
 .selbar.on{display:flex}
 .selbar b{padding:0 10px;font-weight:500;white-space:nowrap}
@@ -217,7 +240,6 @@ select.in{appearance:none}
 .note{font-size:13.5px;color:var(--t3);line-height:1.5}
 .out{font-family:var(--serif);font-size:16.5px;line-height:1.7;white-space:pre-wrap;background:var(--box);border-radius:14px;padding:16px;max-height:52vh;overflow:auto}
 .pick{display:flex;flex-direction:column;gap:8px}
-.pick .pill{height:46px;justify-content:flex-start;padding:0 18px}
 .sheetwrap{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .2s var(--leave)}
 .sheetwrap.on{opacity:1;pointer-events:auto}
 .sheet{width:100%;max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:20px 28px 0 0;padding:12px 20px 24px;display:flex;flex-direction:column;gap:14px;transform:translateY(100%);transition:transform .2s var(--leave)}
@@ -235,9 +257,10 @@ select.in{appearance:none}
 </style>
 </head>
 <body>
+<div class="ptr" id="ptr"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.4L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.4l1.7-1.9M20 20v-4.5h-4.5"/></svg></div>
 <div class="wrap">
   <div class="topbar">
-    <span class="name serif" id="title">Claude Save</span>
+    <span class="name serif" id="title">Claude <span style="color:var(--clay)">Save</span></span>
     <div style="display:flex">
       <button class="ibtn" id="bExport" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></button>
       <button class="ibtn" id="bSet" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -304,8 +327,10 @@ select.in{appearance:none}
   <p class="note" id="sKeyRes" style="display:none"></p>
   <div class="sect">Your phone</div>
   <div class="line" id="sShare" role="button"><span>Sharing and notifications</span><span class="v" id="sShareV"></span></div>
+  <div class="line" id="sIg" role="button"><span>Instagram sign-in, for reel transcripts</span><span class="v" id="sIgV"></span></div>
   <div class="line" id="sTest" role="button"><span>Try the share menu</span><span class="v">Opens Android's Share</span></div>
   <div class="sect">Library</div>
+  <div class="stat" id="sStat"></div>
   <div class="line" id="sTidy" role="button"><span>Sort every save again</span><span class="v">Claude re-reads them</span></div>
   <label class="f">Categories, one per line<textarea class="in" id="sCats" rows="7"></textarea></label>
   <label class="f">Restore from a backup, paste the backup text<textarea class="in" id="sRestore" rows="2"></textarea></label>
@@ -357,15 +382,16 @@ function mountSprites() {
     c._m = 1; c._t0 = performance.now(); c.width = S.w; c.height = S.h;
     const px = +c.dataset.px || 4; c.style.width = S.w * px + 'px'; c.style.height = S.h * px + 'px'; drawSprite(c, S, 0);
   });
-  if (!sprRaf && !still) sprRaf = requestAnimationFrame(sprTick);
+  sprKick();
 }
-function sprTick(t) {
-  let any = false;
-  document.querySelectorAll('canvas[data-spr]').forEach(c => {
-    const S = c._m && sprCache[c.dataset.spr]; if (!S) return; any = true; if (c.dataset.still) return;
+function sprKick() { if (!sprRaf && !still && !document.hidden && document.querySelector('canvas[data-spr]:not([data-still])')) sprRaf = setTimeout(sprTick, 83); }
+function sprTick() {
+  sprRaf = 0; if (document.hidden) return; const t = performance.now();
+  document.querySelectorAll('canvas[data-spr]:not([data-still])').forEach(c => {
+    const S = c._m && sprCache[c.dataset.spr]; if (!S) return;
     const i = Math.max(0, Math.floor((t - c._t0) * S.fps / 1000)) % S.frames.length; if (i !== c._i) { c._i = i; drawSprite(c, S, i); }
   });
-  sprRaf = any ? requestAnimationFrame(sprTick) : 0;
+  sprKick();
 }
 // fallback while the poses load, or if they are missing
 const clawd = (cls = '') => `<svg class="clawd ${cls}" viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#D97757" d="M4 0h16v12H4zM0 4h4v4H0zM20 4h4v4h-4zM4 12h2v4H4zM8 12h2v4H8zM14 12h2v4h-2zM18 12h2v4h-2z"/><path fill="#BE684D" d="M0 7h1v1H0zM23 7h1v1h-1z"/><rect class="eye" fill="#141413" x="6" y="2" width="2" height="2"/><rect class="eye" fill="#141413" x="16" y="2" width="2" height="2"/></svg>`;
@@ -395,12 +421,13 @@ function allowSharing() {
   explain('Sharing to Claude Save', 'Claude Save sits in the Android Share menu, and it needs notifications so it can finish filing while you are back in Instagram. Android keeps these settings; the app only opens the page for you. If Claude Save is missing from the Share menu, try the share menu once from here.',
     [{ label: notifOk() ? 'Change in Android' : 'Allow in Android', clay: true, run: () => A ? A.openAppSettings() : toast('Open this in the app') }, { label: 'Try the share menu', run: () => A ? A.testShare() : toast('Open this in the app') }, { label: 'Not now' }]);
 }
+const pickIcon = o => { if (typeof IC === 'undefined') return ''; const k = /^Copy/.test(o) ? 'copy' : /^Ideas/.test(o) ? 'spark' : /^Edit|script|Caption|Carousel|Shot/.test(o) ? 'draft' : /category|project|Project/.test(o) ? 'folder' : /^Delete/.test(o) ? 'del' : /^Paste/.test(o) ? 'copy' : /note/.test(o) ? 'draft' : /summary|Summary/.test(o) ? 'share' : ''; return k ? IC[k] : '<svg viewBox="0 0 24 24"></svg>'; };
 function pick(title, opts) {
   return new Promise(res => {
     const d = $('dPick'); $('pkT').textContent = title;
-    $('pkL').innerHTML = opts.map(o => `<button class="pill" data-v="${esc(o)}">${esc(o)}</button>`).join('');
+    $('pkL').innerHTML = opts.map(o => `<button class="pill ${/^Delete|^Sign out/.test(o) ? 'danger' : ''}" data-v="${esc(o)}">${pickIcon(o)}${esc(o)}</button>`).join('');
     let done = false; const fin = v => { if (done) return; done = true; d.close(); res(v); };
-    $('pkL').onclick = e => { const v = e.target.dataset.v; if (v !== undefined) fin(v); };
+    $('pkL').onclick = e => { const v = e.target.closest('[data-v]')?.dataset.v; if (v !== undefined) fin(v); };
     $('pkX').onclick = () => fin(null); d.onclose = () => fin(null); d.showModal();
   });
 }
@@ -487,14 +514,7 @@ async function extract(item) {
   item.description = m('og:description') || m('description');
   item.image = item.image || m('og:image'); if (!yt) item.videoUrl = m('og:video:secure_url') || m('og:video');
   item.author = item.author || m('author') || m('article:author');
-  if (yt) { // captions, when YouTube hands them over, cost nothing and need no Gemini key
-    try {
-      const tracks = JSON.parse('[' + (html.match(/"captionTracks":\[(.*?)\]/) || [, ''])[1] + ']');
-      const tr = tracks.find(t => /^en/.test(t.languageCode) && t.kind !== 'asr') || tracks.find(t => /^en/.test(t.languageCode)) || tracks[0];
-      if (tr) { const x = new DOMParser().parseFromString(await nat('fetchText', tr.baseUrl, WEB_UA), 'text/html'); const t = [...x.querySelectorAll('text,p')].map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim(); if (t.length > 40) item.transcript = t.slice(0, 60000); }
-    } catch (e) {}
-    return;
-  }
+  if (yt) return;
   if (!ig) {
     let body = '';
     doc.querySelectorAll('script[type="application/ld+json"]').forEach(n => { try { const walk = o => { if (!o || typeof o !== 'object') return; if (typeof o.articleBody === 'string' && o.articleBody.length > body.length) body = o.articleBody; Object.values(o).forEach(walk); }; walk(JSON.parse(n.textContent)); } catch (e) {} });
@@ -505,20 +525,86 @@ async function extract(item) {
     if (item.text) item.mins = Math.max(1, Math.round(item.text.split(/\s+/).length / 220));
   }
 }
-async function mediaPart(item) {
-  if (ytId(item.url)) return { file_data: { file_uri: 'https://www.youtube.com/watch?v=' + ytId(item.url) } };
-  let name, mime;
-  if (item.localFile) { name = item.localFile; mime = item.localMime; }
-  else if (item.videoUrl) { try { const r = JSON.parse(await nat('download', item.videoUrl)); name = r.name; mime = r.mime; } catch (e) { item.transcriptNote = 'Instagram did not allow the video download. Share the video file itself to get a transcript.'; return null; } }
-  else { item.transcriptNote = 'Instagram did not give the video to the app. Screen-record it and share the recording to get a transcript.'; return null; }
-  const blob = await (await fetch('/files/' + name)).blob();
-  if (blob.size > 14 * 1024 * 1024) { item.transcriptNote = 'Video is over 14 MB, so only the caption was used.'; return null; }
-  return { inline_data: { mime_type: mime || 'video/mp4', data: await b64(blob) } };
+// ---------- transcripts
+const TX_ASK = 'Transcribe all the speech in this media word for word, in the language spoken. Start a new line about every 20 seconds, and begin each line with the time as [m:ss]. Give the transcript only. If there is no speech at all, reply with the single word NONE.';
+async function geminiText(parts) {
+  const c = cfg();
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.key }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.2, maxOutputTokens: 60000 } }) });
+  if (r.status === 429) throw new Error('Gemini free limit reached for now.');
+  if (r.status === 400 || r.status === 403) throw new Error('Gemini refused the request.');
+  if (!r.ok) throw new Error('Gemini error ' + r.status);
+  const t = ((await r.json()).candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+  return /^NONE\.?$/i.test(t) ? '' : t;
+}
+// a file too big to send inline goes through Gemini's file store first
+async function geminiUpload(blob, mime) {
+  const key = cfg().key, bd = 'cs' + Date.now();
+  const body = new Blob([`--${bd}\r\nContent-Type: application/json; charset=utf-8\r\n\r\n${JSON.stringify({ file: { display_name: 'save' } })}\r\n--${bd}\r\nContent-Type: ${mime}\r\n\r\n`, blob, `\r\n--${bd}--`]);
+  const r = await fetch('https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=multipart', { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'multipart/related; boundary=' + bd }, body });
+  if (!r.ok) throw new Error('The video was too large to send.');
+  let f = (await r.json()).file;
+  for (let n = 0; n < 20 && f.state === 'PROCESSING'; n++) { await new Promise(z => setTimeout(z, 3000)); f = await (await fetch('https://generativelanguage.googleapis.com/v1beta/' + f.name, { headers: { 'x-goog-api-key': key } })).json(); }
+  if (f.state && f.state !== 'ACTIVE') throw new Error('Gemini could not open the video.');
+  return { file_data: { file_uri: f.uri, mime_type: mime } };
+}
+async function hearFile(name, mime) {
+  const blob = await (await fetch('/files/' + name)).blob(); mime = /^(video|audio)\//.test(mime || '') ? mime : 'video/mp4';
+  if (blob.size < 20000) throw new Error('The file was empty.');
+  const part = blob.size > 14 * 1024 * 1024 ? await geminiUpload(blob, mime) : { inline_data: { mime_type: mime, data: await b64(blob) } };
+  return geminiText([part, { text: TX_ASK }]);
+}
+const stamp = sec => `[${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}]`;
+const unent = t => { const e = document.createElement('textarea'); e.innerHTML = t; e.innerHTML = e.value; return e.value; };
+// YouTube's own captions, with their timings. Free, and no Gemini needed.
+async function ytCaptions(item, id) {
+  const YT_UA = 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip';
+  const j = JSON.parse(await nat('postJson', 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false', JSON.stringify({ context: { client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 34, hl: 'en' } }, videoId: id }), YT_UA));
+  const d = j.videoDetails || {}; if (d.shortDescription) item.description = d.shortDescription.slice(0, 3000); if (d.lengthSeconds) item.secs = +d.lengthSeconds; if (!item.title && d.title) item.title = d.title; if (!item.author && d.author) item.author = d.author;
+  const tracks = j.captions?.playerCaptionsTracklistRenderer?.captionTracks || []; if (!tracks.length) return '';
+  const tr = tracks.find(t => /^en/.test(t.languageCode) && t.kind !== 'asr') || tracks.find(t => /^en/.test(t.languageCode)) || tracks.find(t => t.kind !== 'asr') || tracks[0];
+  const x = new DOMParser().parseFromString(await nat('fetchText', tr.baseUrl, YT_UA), 'text/html');
+  const cues = [...x.querySelectorAll('text,p')].map(n => ({ t: n.hasAttribute('start') ? parseFloat(n.getAttribute('start')) : (parseFloat(n.getAttribute('t')) || 0) / 1000, s: unent(n.textContent).replace(/\s+/g, ' ').trim() })).filter(c => c.s);
+  const lines = []; let from = -99;
+  for (const c of cues) { if (c.t - from >= 25) { lines.push(stamp(c.t) + ' ' + c.s); from = c.t; } else lines[lines.length - 1] += ' ' + c.s; }
+  return lines.join('\n');
+}
+// Instagram: ask the embed page for the video, then a hidden browser view, which sees what a person's browser sees
+async function reelSources(item) {
+  const out = [], code = (item.url.match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]+)/) || [])[1];
+  if (item.videoUrl) out.push(item.videoUrl);
+  if (code) {
+    try { const raw = await nat('fetchText', `https://www.instagram.com/reel/${code}/embed/captioned/`, WEB_UA); const flat = raw.replace(/\\+\//g, '/').replace(/\\+u0026/g, '&').replace(/\\+"/g, '"').replace(/&amp;/g, '&'); for (const m of flat.matchAll(/"video_url":"(https:\/\/[^"]+)"/g)) out.push(m[1]); } catch (e) {}
+  }
+  if (!out.length && A && A.sniffMedia) {
+    const inIg = (() => { try { return A.signedIn('https://www.instagram.com'); } catch (e) { return false; } })();
+    for (const u of code ? (inIg ? [item.url, `https://www.instagram.com/reel/${code}/embed/`] : [`https://www.instagram.com/reel/${code}/embed/`, item.url]) : [item.url]) { try { out.push(...JSON.parse(await nat('sniffMedia', u))); } catch (e) {} if (out.length) break; }
+  }
+  return [...new Set(out)].slice(0, 4);
+}
+async function getTranscript(item) {
+  const c = cfg(), yt = ytId(item.url);
+  if (yt) {
+    step(item, 'Getting the captions'); let t = ''; try { t = await ytCaptions(item, yt); } catch (e) {}
+    if (t) return t;
+    if (!c.key) { item.transcriptNote = 'This video has no captions. Add a free Gemini key in Settings and Gemini will listen to it instead.'; return ''; }
+    step(item, 'Listening'); return geminiText([{ file_data: { file_uri: 'https://www.youtube.com/watch?v=' + yt } }, { text: TX_ASK }]);
+  }
+  if (!c.key) { item.transcriptNote = 'Add a free Gemini key in Settings to get video transcripts.'; return ''; }
+  if (item.localFile) { step(item, 'Listening'); return hearFile(item.localFile, item.localMime); }
+  step(item, 'Finding the video'); const srcs = await reelSources(item);
+  if (!srcs.length) { item.transcriptNote = 'Instagram did not hand over this video, so the caption was used. Signing in to Instagram in Settings usually fixes this. Then tap retry.'; return ''; }
+  let err = '';
+  for (const u of srcs) {
+    try { step(item, 'Getting the audio'); const r = JSON.parse(await nat('download', u)); step(item, 'Listening'); const t = await hearFile(r.name, r.mime); if (t) return t; } catch (e) { err = e.message; if (/limit reached|refused/.test(err)) break; }
+  }
+  item.transcriptNote = err ? 'No transcript this time: ' + err + ' Tap retry to try again.' : 'No speech was found in this video.'; return '';
 }
 const step = (item, s) => { item.step = s; if (shown === item.id) setSheet(item); renderSoft(); };
 const queue = []; let running = false;
+// downloaded videos and covers are dropped once the save that needed them is filed
+const tidyFiles = () => { try { A && A.cleanFiles && A.cleanFiles(JSON.stringify(items.filter(i => i.status !== 'done' || (isVid(i) && !i.transcript) || (i.slides && !i.slidesText)).flatMap(i => [i.localFile, ...(i.slides || [])]).filter(Boolean))); } catch (e) {} };
 const enqueue = it => { if (!queue.includes(it.id)) queue.push(it.id); if (!running) runQueue(); };
-async function runQueue() { running = true; A && A.keepAlive && A.keepAlive(true); try { while (queue.length) { const qid = queue.shift(), it = items.find(i => i.id === qid); if (it) await process(it); } } finally { running = false; A && A.keepAlive && A.keepAlive(false); render(); } }
+async function runQueue() { running = true; A && A.keepAlive && A.keepAlive(true); try { while (queue.length) { const qid = queue.shift(), it = items.find(i => i.id === qid); if (it) await process(it); } } finally { running = false; A && A.keepAlive && A.keepAlive(false); render(); tidyFiles(); } }
 
 const CAT_HINT = { 'AI and Tools': 'AI prompts, Claude, ChatGPT, apps, automations and software tips', 'Scripts and Writing': 'hooks, scripts, captions, storytelling and copywriting', 'Video Editing': 'editing, cuts, transitions, colour, sound, camera and filming technique', 'Ashram Video Templates': 'a reel format, trend or structure worth copying for an ashram video', 'Articles and Reading': 'articles and long reads to keep', 'Ideas and Inspiration': 'ideas, quotes and references that fit nowhere above' };
 function catGuide(c) {
@@ -583,36 +669,31 @@ async function retidy() {
 }
 async function process(item) {
   const c = cfg();
+  if (navigator.onLine === false) { item.status = 'saved'; item.error = 'Waiting for a connection. It will file itself when you are back online.'; await save(item); return render(); }
   if (!c.claudeKey && !c.key) { item.status = 'saved'; item.error = 'Add your Claude key in Settings, then it files itself.'; await save(item); setSheet(item); return render(); }
   item.status = 'processing'; item.error = ''; await save(item); render();
   try {
     if (item.url && !item.title) { step(item, 'Reading the page'); await extract(item); await save(item); }
     keepThumb(item).then(() => save(item)).then(renderSoft);
     if (!item.slidesText && !item.slidesTried && (item.slides?.length || SOCIAL.test(item.url || ''))) { step(item, 'Reading the slides'); try { await readSlides(item); } catch (e) { item.transcriptNote = 'The slides could not be read: ' + e.message; } await save(item); }
-    if (!item.transcript && isVid(item)) {
-      if (c.key) {
-        step(item, 'Getting the audio'); const media = await mediaPart(item);
-        if (media) { step(item, 'Listening'); try { item.transcript = (await gemini([media, { text: 'Transcribe the speech in this media verbatim with no timestamps. Return JSON: {"transcript": "..."}. Use an empty string if there is no speech.' }])).transcript || ''; } catch (e) { item.transcriptNote = 'No transcript this time: ' + e.message + ' The title and description were used instead.'; } }
-      } else item.transcriptNote = 'Add a free Gemini key in Settings to get video transcripts.';
-    }
+    if (!item.transcript && isVid(item)) { item.transcriptNote = ''; try { item.transcript = await getTranscript(item); } catch (e) { item.transcriptNote = 'No transcript this time: ' + e.message + ' Tap retry to try again.'; } await save(item); }
     step(item, 'Writing it up');
     const src = [`URL: ${item.url || 'none'}`, item.title && `Title: ${item.title}`, item.platform && `Source: ${item.platform}${item.author ? ', by ' + item.author : ''}`, item.description && `Caption or description: ${item.description}`, item.userNote && `My note: ${item.userNote}`, item.transcript && `Transcript:\n${item.transcript.slice(0, 30000)}`, item.slidesText && `Words on the carousel slides:\n${item.slidesText.slice(0, 20000)}`, item.text && `Article text:\n${item.text}`].filter(Boolean).join('\n\n');
-    const prompt = `You file saved content for the media lead of a yoga ashram. They save Instagram reels and carousels, YouTube videos and articles from news apps and the web. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
+    const prompt = `You file saved content for one person's library. Describe the material as it is, and do not suggest how to adapt it. They save Instagram reels and carousels, YouTube videos and articles from news apps and the web. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
 Return JSON with these keys:
 - title: a clean title, max 10 words.
-- summary: 2 to 3 plain sentences on what this is.
-- idea: the single core idea or technique worth remembering, one sentence.
+- idea: the single core idea or technique worth remembering, one sentence. Do not repeat the title.
+- summary: 2 to 3 plain sentences that add what the title and idea do not say: who is speaking, what they show, the steps or the proof.
 - about: a short topic label, max 8 words.
 - category: exactly one of ${JSON.stringify(c.cats)}. ${catGuide(c)}
 - why: why it belongs in that category, max 10 words.
-- use: one sentence on how they could use this in their own ashram video or writing work. Be specific to the material.
 - tags: 3 to 6 lowercase tags.
-- takeaways: up to 4 short points they can act on, each under 14 words.
-${RULES} If the material is thin, say so in the summary.
+- takeaways: up to 5 short points the material itself makes, each under 14 words. None may restate the idea or each other.
+${RULES} If the material is in another language, still write in English. If the material is thin, say so in the summary.
 
 ${src}`;
     const a = c.claudeKey ? await claude(prompt) : await gemini([{ text: prompt }]);
-    Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, use: a.use || '', tags: a.tags || [], takeaways: a.takeaways || [] });
+    Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, tags: a.tags || [], takeaways: a.takeaways || [] });
     if (!item.catLocked) { item.category = matchCat(a.category, c) || (c.cats.includes('Other') ? 'Other' : c.cats[c.cats.length - 1]); item.why = a.why || ''; }
     item.status = 'done'; item.step = ''; item.tries = 0; setTimeout(() => buddyPlay('Excited', 2200), 50);
   } catch (e) {
@@ -661,6 +742,8 @@ $('shOpen').onclick = closeSheet;
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 
 // ================= views =================
+const shutCats = new Set(JSON.parse(localStorage.getItem('shut') || '[]'));
+const kindOf = i => i.slides || /instagram\.com\/p\//.test(i.url || '') ? 'Carousels' : ytId(i.url) ? 'YouTube' : isVid(i) ? 'Reels' : i.url ? 'Articles' : 'Notes';
 let view = 'lib', filter = 'all', open = null, lastKey = '', sortBy = localStorage.getItem('sort') || 'new';
 const SORTS = { new: 'Newest first', old: 'Oldest first', todo: 'Unused first', az: 'A to Z' };
 const syncH = () => document.documentElement.style.setProperty('--ch', (selected.size ? 70 : $('composer').offsetHeight) + 'px'); const selected = new Set(); const projOpen = new Set();
@@ -669,13 +752,14 @@ function render() {
   $('views').innerHTML = VIEWS.map(([v, t]) => `<button class="chip" data-v="${v}" aria-current="${view === v}">${t}</button>`).join('');
   $('bar').classList.toggle('nolib', view !== 'lib'); $('qw').classList.toggle('has', !!$('q').value);
   $('selbar').classList.toggle('on', selected.size > 0); $('composer').style.display = selected.size ? 'none' : ''; $('selN').textContent = selected.size + ' selected';
-  $('title').textContent = { lib: 'Claude Save', proj: 'Projects' }[view];
+  $('title').innerHTML = view === 'lib' ? 'Claude <span style="color:var(--clay)">Save</span>' : 'Projects';
   buddySync();
   ({ lib: renderLib, proj: renderProj })[view]();
   const key = view + '|' + filter + '|' + sortBy; if (key !== lastKey) { lastKey = key; const m = $('main'); m.classList.remove('fresh'); void m.offsetWidth; m.classList.add('fresh'); clearTimeout(m._f); m._f = setTimeout(() => m.classList.remove('fresh'), 700); }
   mountSprites(); syncH();
 }
-const renderSoft = () => { if (view === 'lib' || view === 'proj') render(); };
+let softT = 0;
+const renderSoft = () => { if (document.hidden || softT) return; softT = setTimeout(() => { softT = 0; if (view === 'lib' || view === 'proj') render(); }, 250); };
 function setHtml(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; mountSprites(); } }
 function setupCard() {
   const c = cfg();
@@ -692,7 +776,7 @@ function resurface() {
   const un = items.filter(i => !i.used && i.status === 'done').sort((a, b) => a.savedAt - b.savedAt);
   if (un.length < 2 || filter !== 'all' || $('q').value.trim()) return '';
   const it = un[(Math.floor(Date.now() / 864e5) + nextSkip) % un.length];
-  return `<div class="panel" data-id="${it.id}" style="gap:6px;padding:16px 18px;margin-top:4px"><div class="note" style="color:var(--clay)">Use next</div><div class="serif" style="font-size:19px;line-height:1.3">${esc(it.aiTitle || it.title)}</div><p style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(it.use || it.idea || '')}</p>
+  return `<div class="panel" data-id="${it.id}" style="gap:6px;padding:16px 18px;margin-top:4px"><div class="note" style="color:var(--clay)">Use next</div><div class="serif" style="font-size:19px;line-height:1.3">${esc(it.aiTitle || it.title)}</div><p style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(it.idea || '')}</p>
     <div class="pills" style="margin-top:6px"><button class="pill clay" data-r="open">Open</button><button class="pill" data-r="used">Used it</button><button class="pill" data-r="skip">Another</button></div></div>`;
 }
 function renderLib() {
@@ -700,23 +784,24 @@ function renderLib() {
   const present = [...new Set(items.map(i => i.category))];
   const cats = [...cfg().cats, ...present].filter((c, i, a) => a.indexOf(c) === i && present.includes(c));
   const wk = Date.now() - 7 * 864e5, cnt = fn => items.filter(fn).length;
-  const f = [['all', 'All'], ['todo', 'To use', cnt(i => !i.used)], ['week', 'This week', cnt(i => i.savedAt > wk)], ['pinned', 'Pinned', cnt(i => i.pinned)], ...cats.map(c => ['c:' + c, c, cnt(i => i.category === c), dot(c)]), ['used', 'Used', cnt(i => i.used)]].filter(x => x[2] !== 0 || filter === x[0]);
+  const f = [['all', 'All'], ['todo', 'To use', cnt(i => !i.used)], ['week', 'This week', cnt(i => i.savedAt > wk)], ['pinned', 'Pinned', cnt(i => i.pinned)], ...cats.map(c => ['c:' + c, c, cnt(i => i.category === c), dot(c)]), ...['Reels', 'YouTube', 'Carousels', 'Articles', 'Notes'].map(k => ['k:' + k, k, cnt(i => kindOf(i) === k)]), ['used', 'Used', cnt(i => i.used)]].filter(x => x[2] !== 0 || filter === x[0]);
   if (filter.startsWith('t:')) f.splice(1, 0, [filter, '#' + filter.slice(2) + '  x']);
   const fh = f.map(x => `<button class="chip" data-f="${esc(x[0])}" aria-pressed="${filter === x[0]}">${x[3] || ''}${esc(x[1])}${x[2] ? `<span class="n">${x[2]}</span>` : ''}</button>`).join('');
   if ($('filters')._h !== fh) { $('filters')._h = fh; $('filters').innerHTML = fh; $('filters').querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   const hay = i => JSON.stringify([i.aiTitle, i.title, i.summary, i.idea, i.about, i.transcript, i.slidesText, i.tags, i.userNote, i.description, i.takeaways, i.project]).toLowerCase();
-  const rows = items.filter(i => (filter === 'all' || (filter === 'todo' && !i.used) || (filter === 'used' && i.used) || (filter === 'week' && i.savedAt > wk) || (filter === 'pinned' && i.pinned) || filter === 'c:' + i.category || (filter.startsWith('t:') && (i.tags || []).includes(filter.slice(2)))) && q.every(w => hay(i).includes(w)))
+  const rows = items.filter(i => (filter === 'all' || (filter === 'todo' && !i.used) || (filter === 'used' && i.used) || (filter === 'week' && i.savedAt > wk) || (filter === 'pinned' && i.pinned) || filter === 'c:' + i.category || filter === 'k:' + kindOf(i) || (filter.startsWith('t:') && (i.tags || []).includes(filter.slice(2)))) && (!q.length || (h => q.every(w => h.includes(w)))(hay(i))))
     .sort((a, b) => (b.pinned - a.pinned) || (sortBy === 'old' ? a.savedAt - b.savedAt : sortBy === 'todo' ? (a.used - b.used) || b.savedAt - a.savedAt : sortBy === 'az' ? (a.aiTitle || a.title || '').localeCompare(b.aiTitle || b.title || '') : b.savedAt - a.savedAt));
   curQ = q;
-  const waiting = items.filter(i => (i.status === 'saved' || i.status === 'error') && (cfg().claudeKey || cfg().key));
-  let html = waiting.length ? `<div class="banner"><span>${waiting.length} ${waiting.length === 1 ? 'save is' : 'saves are'} waiting to be filed</span><button class="pill clay" id="goRetry">File now</button></div>` : '';
+  const nWork = items.filter(i => i.status === 'processing').length + queue.length;
+  const failed = items.filter(i => (i.status === 'saved' || i.status === 'error') && !queue.includes(i.id));
+  let html = nWork ? `<div class="banner"><span style="color:var(--t2)">Filing ${nWork} ${nWork === 1 ? 'save' : 'saves'}...</span></div>` : failed.length ? `<div class="banner"><span>${failed.length} ${failed.length === 1 ? 'save was' : 'saves were'} not filed${cfg().claudeKey || cfg().key ? '' : '. Add your Claude key in Settings'}</span><button class="icb" id="goRetry" aria-label="Retry">${IC.retry}</button></div>` : '';
   if (!items.length) { $('main').innerHTML = setupCard(); return; }
   html += resurface();
   if (!rows.length) html += `<div class="none">${sprite('LookingAround', 3)}<div>${q.length ? 'Nothing matches "' + esc($('q').value.trim()) + '".' : 'Nothing here yet.'}</div><button class="pill" id="goClear">Show everything</button></div>`;
   else html += `<div class="sortrow"><span>${rows.length} ${q.length ? (rows.length === 1 ? 'match' : 'matches') : (rows.length === 1 ? 'save' : 'saves')}</span><button id="goSort">${SORTS[sortBy]}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></div>`;
   const by = {}; rows.forEach(i => (by[i.category || 'Unsorted'] ||= []).push(i));
   const order = [...cfg().cats, 'Unsorted'].filter(c => by[c]); Object.keys(by).forEach(c => !order.includes(c) && order.push(c));
-  html += order.map(c => `<div class="label">${dot(c)}${esc(c)}<span class="n">${by[c].length}</span></div><div class="card"><ul>${by[c].map(row).join('')}</ul></div>`).join('');
+  html += order.map(c => { const shut = shutCats.has(c) && !q.length; return `<div class="label ${shut ? 'shut' : ''}" data-cat="${esc(c)}">${dot(c)}${esc(c)}<span class="n">${by[c].length}</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>${shut ? '' : `<div class="card"><ul>${by[c].map(row).join('')}</ul></div>`}`; }).join('');
   $('main').innerHTML = html;
 }
 let curQ = [];
@@ -725,6 +810,19 @@ function related(i) {
   return items.filter(x => x.id !== i.id).map(x => [x, (x.tags || []).filter(t => tg.has(t)).length + (i.project && x.project === i.project ? 2 : 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
 }
 const relHtml = i => { const r = related(i); return r.length ? `<div class="note" style="margin-bottom:8px">Related saves</div><div class="rel">${r.map(x => `<button data-a="rel" data-rid="${x.id}">${esc(x.aiTitle || x.title || 'Untitled')}</button>`).join('')}</div>` : ''; };
+const svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const IC = {
+  open: svg('<path d="M14 4h6v6M20 4l-9 9M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>'),
+  share: svg('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>'),
+  retry: svg('<path d="M20 11a8 8 0 0 0-14.3-4.4L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.4l1.7-1.9M20 20v-4.5h-4.5"/>'),
+  pin: svg('<path d="M7 4h10v16l-5-4-5 4z"/>'),
+  draft: svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),
+  folder: svg('<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
+  del: svg('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/>'),
+  spark: svg('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+  more: svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>')
+};
 const GL = { play: '<svg class="pl" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>', doc: '<svg class="gl" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>', vid: '<svg class="gl" viewBox="0 0 24 24"><path d="M9 7.5v9l8-4.5z"/></svg>', note: '<svg class="gl" viewBox="0 0 24 24"><path d="M5 5h14v10l-4 4H5zM15 19v-4h4M9 10h6"/></svg>' };
 const pic = i => { const src = i.thumb || i.image; return src ? `<img src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''; };
 const CPI = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></svg>';
@@ -733,7 +831,7 @@ const verbatim = i => [i.transcript, i.slidesText && (i.transcript ? 'Words on t
 function row(i) {
   const title = i.aiTitle || i.title || i.url || 'Untitled', v = isVid(i), tall = isTall(i);
   const proc = i.status === 'processing';
-  const state = { error: '<span class="bad">Needs a retry</span>', saved: '<span class="warn">Not filed yet</span>' }[i.status] || '';
+  const state = (i.status === 'error' || i.status === 'saved') && !queue.includes(i.id) ? `<button class="rt" data-a="retry" aria-label="Retry">${IC.retry}<span>${i.status === 'error' ? 'Retry' : 'File now'}</span></button>` : i.status === 'saved' ? '<span class="warn">Waiting</span>' : '';
   const det = (h, t, k) => t ? `<details class="more"><summary><span>${h}</span>${k ? `<button class="cp" data-a="cp" data-k="${k}" aria-label="Copy ${h.toLowerCase()}"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></svg></button>` : ''}</summary><p class="read">${esc(t)}</p></details>` : '';
   const pts = (i.takeaways || []).slice(0, 5);
   const parts = [i.transcript && ['transcript', 'Transcript'], i.slidesText && ['slidesText', i.slideCount > 1 ? 'Slides' : 'Image text'], i.text && ['text', 'Full text']].filter(Boolean);
@@ -746,25 +844,23 @@ function row(i) {
       <input type="checkbox" class="chk" data-a="used" ${i.used ? 'checked' : ''} aria-label="Used">
       <div class="txt" data-a="toggle">
         <span class="t">${hl(title, curQ)}</span>
-        ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${hl(i.idea || i.description || i.error || '', curQ)}</span>`}
+        ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="prog"><i></i></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${hl(i.idea || i.description || i.error || '', curQ)}</span>`}
         <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.mins && !v ? `<span>${i.mins} min read</span>` : ''}${i.slideCount > 1 ? `<span>${i.slideCount} slides</span>` : ''}${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
-      <span class="thumb ${tall ? 'v' : ''}" data-a="toggle">${v ? '' : GL[i.url ? 'doc' : 'note']}${pic(i)}${v ? GL.play : ''}</span>
+      <span class="thumb ${tall ? 'v' : ''}" data-a="toggle">${v ? '' : GL[i.url ? 'doc' : 'note']}${pic(i)}${v ? GL.play : ''}${i.slideCount > 1 ? `<span class="bdg">1/${i.slideCount}</span>` : i.secs ? `<span class="bdg">${Math.floor(i.secs / 60)}:${String(i.secs % 60).padStart(2, '0')}</span>` : ''}</span>
     </div>
     <div class="detail"><div><div class="dpad">
       ${hasCover && tall ? `<div class="top">${cover}<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}</div></div>` : `${hasCover ? cover : ''}${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}`}
-      <div class="tabs" role="tablist"><button class="tab" data-a="tab" data-tab="sum" role="tab">Summary</button><button class="tab" data-a="tab" data-tab="tx" role="tab">${verb.label}</button>${verb.text ? `<button class="cp" data-a="cp" data-k="${verb.key}" aria-label="Copy ${verb.label.toLowerCase()}">${CPI}</button>` : ''}</div>
+      <div class="tabs" role="tablist"><button class="tab" data-a="tab" data-tab="sum" role="tab">Summary</button><button class="tab" data-a="tab" data-tab="tx" role="tab">${verb.label}</button><button class="cp" data-a="cp" data-k="tab" aria-label="Copy this tab">${CPI}</button></div>
       <div class="pane sum">
         ${i.idea && i.summary ? `<p class="sumtext">${esc(i.summary)}</p>` : ''}
-        ${i.use ? `<div class="use"><h4>How to use it</h4><p>${esc(i.use)}</p></div>` : ''}
         ${pts.length ? `<div><h4 class="h4">Takeaways</h4><ul class="pts">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
         ${!i.summary && !pts.length ? '<p class="note">Not filed yet, so there is no summary.</p>' : ''}
       </div>
-      <div class="pane tx">${verb.text ? `<p class="verb">${esc(verb.text)}</p>` : `<p class="note">${esc(i.transcriptNote || 'There is no transcript for this save.')}</p>`}${verb.text && i.transcriptNote ? `<p class="note">${esc(i.transcriptNote)}</p>` : ''}</div>
+      <div class="pane tx">${verb.text ? `<p class="verb">${ytId(i.url) ? esc(verb.text).replace(/\[(\d+):(\d\d)\]/g, (m, a, b) => `<button class="ts" data-s="${a * 60 + +b}">${a}:${b}</button>`) : esc(verb.text)}</p>` : `<p class="note">${esc(i.transcriptNote || 'There is no transcript for this save.')}</p>`}${verb.text && i.transcriptNote ? `<p class="note">${esc(i.transcriptNote)}</p>` : ''}</div>
       ${i.error ? `<p class="note" style="color:var(--red)">${esc(i.error)}</p>` : ''}
-      <div class="acts"><button class="pill clay" data-a="script">Make a draft</button><button class="pill" data-a="brief">Copy</button><button class="pill sm" data-a="more" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+      <div class="acts">${i.url ? `<button class="icb" data-a="open" aria-label="Open original">${IC.open}</button>` : ''}<button class="icb" data-a="share" aria-label="Share summary">${IC.share}</button><button class="icb ${i.pinned ? 'on' : ''}" data-a="pin" aria-label="${i.pinned ? 'Unpin' : 'Pin'}">${IC.pin}</button><button class="icb" data-a="proj" aria-label="Add to project">${IC.folder}</button><button class="icb" data-a="script" aria-label="Adapt for the ashram">${IC.spark}</button>${i.status !== 'processing' ? `<button class="icb" data-a="retry" aria-label="File again">${IC.retry}</button>` : ''}<button class="icb" data-a="more" aria-label="More">${IC.more}</button></div>
       <button class="filed" data-a="chcat">${dot(i.category)}<span>${i.catLocked ? 'You filed this under' : 'Filed under'} ${esc(i.category)}${!i.catLocked && i.why ? ': ' + esc(i.why) : ''}. Tap to change.</span></button>
-      <div>${det(i.scriptKind || 'Draft', i.script, 'script')}</div>
       <div class="relslot">${open === i.id ? relHtml(i) : ''}</div>
     </div></div></div></li>`;
 }
@@ -774,23 +870,26 @@ const groupBrief = (name, l) => `I am working on: ${name}. Here are ${l.length} 
 
 let scriptCtx = null;
 const KINDS = {
-  'Reel script': 'Write a 30 to 45 second Instagram reel script. Use this layout: HOOK (first 3 seconds), then 3 numbered BEATS, then a closing line, then a SHOT LIST of 4 simple shots. Each beat gives the voiceover line and what is on screen.',
+  'Ideas for the ashram': 'Give 4 specific ways to adapt this for the ashram\'s own videos or writing. For each, give a short heading and two sentences on what to film or write. Then list 3 takeaways for the ashram media team.',
+  'Reel script for the ashram': 'Write a 30 to 45 second Instagram reel script. Use this layout: HOOK (first 3 seconds), then 3 numbered BEATS, then a closing line, then a SHOT LIST of 4 simple shots. Each beat gives the voiceover line and what is on screen.',
   'Carousel slides': 'Write copy for a 6 slide Instagram carousel. Slide 1 is a cover title of at most 7 words. Slides 2 to 5 each carry one point in at most 25 words. Slide 6 says what to do next. Label each slide.',
   'Caption': 'Write one Instagram caption of 60 to 110 words in plain paragraphs, with no bullet lists and no hashtags inside the text. Add 5 hashtags on a last line.',
   'Shot list': 'Write a shot list of 8 to 10 shots that could be filmed at the ashram in one hour with a phone. For each shot give the framing, the action and the length in seconds.'
 };
-async function makeScript(list, name, item, kind) {
-  if (!kind) { kind = await pick('What should Claude draft?', Object.keys(KINDS)); if (!kind) return; }
-  scriptCtx = { list, name, item, kind }; $('scT').textContent = kind; $('scOut').textContent = 'Writing...'; $('dScript').showModal();
+async function makeScript(list, name, item, kind, again) {
+  if (!kind) { kind = await pick('Adapt for the ashram', Object.keys(KINDS)); if (!kind) return; }
+  scriptCtx = { list, name, item, kind }; $('scT').textContent = kind; $('dScript').showModal();
+  if (item && item.adapt && item.adapt[kind] && !again) { $('scOut').textContent = item.adapt[kind]; return; }
+  $('scOut').textContent = 'Writing...';
   try {
     const mat = list.map(i => `Title: ${i.aiTitle || i.title}\nIdea: ${i.idea || ''}\nSummary: ${i.summary || ''}\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}${i.userNote ? '\nMy note: ' + i.userNote : ''}${i.transcript ? '\nTranscript: ' + i.transcript.slice(0, 4000) : ''}`).join('\n\n');
     const out = await claudeRaw(`This is for Sivananda Dhanwantari Ashram, Neyyar Dam${name ? ', for the piece "' + name + '"' : ''}. Use the ideas below and adapt the technique to a yoga and ashram setting. ${KINDS[kind]} ${RULES}\n\n${mat}`, 1200);
     $('scOut').textContent = out.trim();
-    if (item) { item.script = out.trim(); item.scriptKind = kind; await save(item); }
+    if (item) { item.adapt = { ...(item.adapt || {}), [kind]: out.trim() }; await save(item); }
   } catch (e) { $('scOut').textContent = e.message; }
 }
 $('scCopy').onclick = () => copy($('scOut').textContent); $('scX').onclick = () => $('dScript').close();
-$('scMore').onclick = () => scriptCtx && makeScript(scriptCtx.list, scriptCtx.name, scriptCtx.item, scriptCtx.kind);
+$('scMore').onclick = () => scriptCtx && makeScript(scriptCtx.list, scriptCtx.name, scriptCtx.item, scriptCtx.kind, true);
 
 // --- interactions
 let pressT, pressed = false;
@@ -805,7 +904,10 @@ $('main').addEventListener('click', async e => {
   if (id0 === 'goTest') return A ? A.testShare() : toast('Open this in the app');
   if (id0 === 'goClear') { filter = 'all'; $('q').value = ''; return render(); }
   if (e.target.closest('#goSort')) { const v = await pick('Sort by', Object.values(SORTS)); if (v) { sortBy = Object.keys(SORTS).find(k => SORTS[k] === v); localStorage.setItem('sort', sortBy); render(); } return; }
-  if (id0 === 'goRetry') { items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue); return; }
+  const lab = e.target.closest('.label[data-cat]'); if (lab) { const c = lab.dataset.cat; shutCats.has(c) ? shutCats.delete(c) : shutCats.add(c); localStorage.setItem('shut', JSON.stringify([...shutCats])); tick(); return render(); }
+  const tsb = e.target.closest('.ts'); if (tsb) { const it = items.find(x => x.id === tsb.closest('li[data-id]').dataset.id), u = 'https://www.youtube.com/watch?v=' + ytId(it.url) + '&t=' + tsb.dataset.s + 's'; return A ? A.openUrl(u) : window.open(u); }
+  if (e.target.closest('#goRetry')) { tick(); items.filter(i => i.status === 'saved' || i.status === 'error').forEach(i => { i.tries = 0; enqueue(i); }); return render(); }
+  if (id0 === 'goRetryOld') { items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue); return; }
   if (id0 === 'newProj') { const n = await askText('Project name'); if (n && !getProjects().includes(n)) { setProjects([...getProjects(), n]); projOpen.add(n); render(); } return; }
   const rs = e.target.closest('[data-r]');
   if (rs) { if (rs.dataset.r === 'skip') { nextSkip++; tick(); return render(); } const it = items.find(x => x.id === rs.closest('[data-id]').dataset.id); if (rs.dataset.r === 'used') { it.used = true; await save(it); tick(); return render(); } open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'center' }), 50); return; }
@@ -824,28 +926,28 @@ $('main').addEventListener('click', async e => {
   if (a === 'toggle') { const was = li.classList.contains('open'); document.querySelectorAll('li.open').forEach(x => x.classList.remove('open')); if (!was) { li.querySelector('.relslot').innerHTML = relHtml(it); li.classList.add('open'); } open = was ? null : id; return; }
   if (a === 'used') { it.used = e.target.checked; await save(it); tick(); return render(); }
   if (a === 'tag') { filter = 't:' + e.target.dataset.t; view = 'lib'; window.scrollTo(0, 0); return render(); }
-  if (a === 'cp') { e.preventDefault(); tick(); const k = e.target.closest('[data-k]').dataset.k; return copy(k === 'all' ? verbatim(it) : it[k] || ''); }
+  if (a === 'cp') { e.preventDefault(); tick(); const k = e.target.closest('[data-k]').dataset.k; return copy(k === 'tab' ? (li.classList.contains('tx') ? verbatim(it) || textOf(it) : textOf(it)) : k === 'all' ? verbatim(it) : it[k] || ''); }
   if (a === 'tab') { li.classList.toggle('tx', e.target.dataset.tab === 'tx'); return; }
-  if (a === 'chcat') { const c = await pick('File under', cfg().cats); if (c) { it.category = c; it.catLocked = true; await save(it); tick(); render(); } return; }
   if (a === 'more') {
-    const M = { 'Open original': 'open', 'Share summary': 'share', [it.pinned ? 'Unpin' : 'Pin']: 'pin', [it.project ? 'Project: ' + it.project : 'Add to project']: 'proj', 'Edit title, tags and note': 'edit', [it.status === 'done' ? 'File again' : 'File now']: 'retry', 'Delete': 'del' };
-    if (!it.url) delete M['Open original']; if (it.status === 'processing') delete M[it.status === 'done' ? 'File again' : 'File now'];
+    const M = { 'Copy everything for a Claude chat': 'brief', 'Edit title, tags and note': 'edit', 'Change category': 'chcat2', 'Delete': 'del' };
     const v = await pick('More', Object.keys(M)); if (!v) return; a = M[v];
   }
-  if (a === 'pin') { it.pinned = !it.pinned; await save(it); tick(); return render(); }
+  if (a === 'chcat2') a = 'chcat';
+  if (a === 'chcat') { const c = await pick('File under', cfg().cats); if (c) { it.category = c; it.catLocked = true; await save(it); tick(); render(); } return; }
+  if (a === 'pin') { it.pinned = !it.pinned; await save(it); tick(); toast(it.pinned ? 'Pinned to the top' : 'Unpinned'); return render(); }
   if (a === 'rel') { open = e.target.dataset.rid; render(); setTimeout(() => document.querySelector(`li[data-id="${open}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); return; }
   if (a === 'brief') return copy(briefOf(it));
   if (a === 'script') return makeScript([it], '', it);
-  if (a === 'share') return shareOut(textOf(it));
+  if (a === 'share') { const full = verbatim(it); const v = full ? await pick('Share', ['Summary only', 'Summary with the transcript']) : 'Summary only'; if (!v) return; return shareOut(textOf(it) + (v !== 'Summary only' ? '\n\nTranscript\n' + full : '')); }
   if (a === 'open') return A ? A.openUrl(it.url) : window.open(it.url);
   if (a === 'edit') return editItem(it);
   if (a === 'proj') return setProject([it]);
-  if (a === 'retry') { it.title = /^Shared (video|slides|image)$/.test(it.title) ? it.title : ''; it.transcriptNote = ''; it.thumbTried = false; it.slidesTried = false; return enqueue(it); }
+  if (a === 'retry') { it.title = /^Shared (video|slides|image)$/.test(it.title) ? it.title : ''; it.transcriptNote = ''; it.thumbTried = false; it.slidesTried = false; it.tries = 0; tick(); toast('Trying again'); enqueue(it); return render(); }
   if (a === 'del') return deleteItems([it]);
 });
 $('filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
 $('views').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; selected.clear(); window.scrollTo(0, 0); render(); } };
-$('q').oninput = render;
+let qT = 0; $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(render, 140); };
 $('qx').onclick = () => { $('q').value = ''; render(); $('q').focus(); };
 addEventListener('scroll', () => $('bar').classList.toggle('stuck', scrollY > 4 && $('bar').getBoundingClientRect().top <= 0), { passive: true });
 new ResizeObserver(() => syncH()).observe($('composer'));
@@ -935,13 +1037,32 @@ function buddyDouble() {
   const it = un[Math.floor(Math.random() * un.length)]; buddyPlay('Pointing', 2400);
   view = 'lib'; filter = 'all'; $('q').value = ''; open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
 }
+let bHold = 0, bHeld = false;
+$('buddy').addEventListener('pointerdown', () => { bHeld = false; bHold = setTimeout(() => { bHeld = true; buddyPlay('Spark', 2400); refresh(); }, 550); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('buddy').addEventListener(ev, () => clearTimeout(bHold)));
 let tapT = 0;
-$('buddy').onclick = () => { const b = $('buddy'); b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); if (tapT) { clearTimeout(tapT); tapT = 0; return buddyDouble(); } tapT = setTimeout(() => { tapT = 0; buddyTap(); }, 280); };
+$('buddy').onclick = () => { if (bHeld) { bHeld = false; return; } const b = $('buddy'); b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); if (tapT) { clearTimeout(tapT); tapT = 0; return buddyDouble(); } tapT = setTimeout(() => { tapT = 0; buddyTap(); }, 280); };
+
+// --- pull down to refresh
+async function refresh() {
+  $('ptr').classList.add('spin'); tick();
+  await load(); const todo = items.filter(i => (i.status === 'saved' || i.status === 'error') && !queue.includes(i.id));
+  const noTx = cfg().key ? items.filter(i => i.status === 'done' && isVid(i) && !i.transcript && (i.txTries || 0) < 3).slice(0, 4) : [];
+  noTx.forEach(i => { i.txTries = (i.txTries || 0) + 1; });
+  [...todo, ...noTx].forEach(i => { i.tries = 0; enqueue(i); });
+  if (A) for (const i of items.filter(i => !i.thumb && (i.image || i.slides)).slice(0, 8)) { i.thumbTried = false; await keepThumb(i); await save(i); }
+  render(); setTimeout(() => { $('ptr').classList.remove('spin'); $('ptr').style.transform = ''; $('ptr').style.opacity = 0; }, 500);
+  snack(todo.length + noTx.length ? `Trying ${todo.length + noTx.length} ${todo.length + noTx.length === 1 ? 'save' : 'saves'} again` : 'Up to date');
+}
+let ptrY = null, ptrD = 0;
+addEventListener('touchstart', e => { ptrD = 0; ptrY = scrollY <= 0 && !document.querySelector('dialog[open]') && !$('sheet').classList.contains('on') && !e.target.closest('.composer,.buddy,.chips') ? e.touches[0].clientY : null; }, { passive: true });
+addEventListener('touchmove', e => { if (ptrY === null) return; if (scrollY > 0) { ptrY = null; ptrD = 0; } else ptrD = Math.max(0, (e.touches[0].clientY - ptrY) * 0.5); const p = $('ptr'); if ($('ptr').classList.contains('spin')) return; p.style.opacity = Math.min(1, ptrD / 50); p.style.transform = `translate(-50%,${Math.min(ptrD, 86)}px) rotate(${ptrD * 3}deg)`; }, { passive: true });
+addEventListener('touchend', () => { if (ptrY === null) return; ptrY = null; if (ptrD > 64 && !$('ptr').classList.contains('spin')) { $('ptr').style.transform = 'translate(-50%,64px)'; refresh(); } else if (!$('ptr').classList.contains('spin')) { $('ptr').style.transform = ''; $('ptr').style.opacity = 0; } ptrD = 0; });
 
 // --- settings and chrome
 const toMarkdown = () => { const by = {}; items.forEach(i => (by[i.category] ||= []).push(i)); return '# Claude Save library\n\n' + Object.entries(by).map(([c, l]) => `## ${c}\n\n` + l.map(i => `### ${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || ''}\n\n**Idea:** ${i.idea || ''}\n\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}\n`).join('\n')).join('\n'); };
 $('bExport').onclick = () => items.length ? shareOut(toMarkdown()) : toast('Nothing to export yet');
-$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sCats').value = c.cats.join('\n'); $('sRestore').value = ''; $('sKeyRes').style.display = 'none'; $('sClaude').type = $('sKey').type = 'password'; $('sShow').textContent = 'Show keys'; const ok = notifOk(); $('sShareV').textContent = ok ? 'Allowed' : 'Allow in Android'; $('sShareV').className = 'v ' + (ok ? 'ok' : 'go'); $('dSet').showModal(); };
+$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sCats').value = c.cats.join('\n'); $('sRestore').value = ''; $('sKeyRes').style.display = 'none'; $('sClaude').type = $('sKey').type = 'password'; $('sShow').textContent = 'Show keys'; igLine(); $('sStat').innerHTML = [[items.length, 'saves'], [items.filter(i => i.transcript || i.slidesText || i.text).length, 'with full text'], [items.filter(i => i.used).length, 'used']].map(x => `<div><b>${x[0]}</b>${x[1]}</div>`).join(''); const ok = notifOk(); $('sShareV').textContent = ok ? 'Allowed' : 'Allow in Android'; $('sShareV').className = 'v ' + (ok ? 'ok' : 'go'); $('dSet').showModal(); };
 $('sShow').onclick = () => { const on = $('sClaude').type === 'password'; $('sClaude').type = $('sKey').type = on ? 'text' : 'password'; $('sShow').textContent = on ? 'Hide keys' : 'Show keys'; };
 $('sTestKeys').onclick = async () => {
   const out = $('sKeyRes'); out.style.display = ''; out.style.color = ''; out.textContent = 'Testing...'; const res = [];
@@ -950,6 +1071,14 @@ $('sTestKeys').onclick = async () => {
   if (gk) { try { const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': gk } }); res.push(r.ok ? 'Gemini key works.' : 'Gemini rejected the key.'); } catch (e) { res.push('Could not reach Gemini.'); } } else res.push('No Gemini key, so videos get no transcript.');
   out.textContent = res.join(' ');
 };
+const igIn = () => { try { return !!(A && A.signedIn('https://www.instagram.com')); } catch (e) { return false; } };
+const igLine = () => { const on = igIn(); $('sIgV').textContent = on ? 'Signed in' : 'Sign in'; $('sIgV').className = 'v ' + (on ? 'ok' : 'go'); };
+$('sIg').onclick = async () => {
+  if (!A || !A.openLogin) return toast('Open this in the app');
+  if (igIn()) { const v = await pick('Instagram', ['Sign out of Instagram']); if (v) { A.signOut(); setTimeout(igLine, 400); } return; }
+  explain('Sign in to Instagram', 'Instagram hides most reels from apps that are not signed in. If you sign in here, Claude Save opens each reel the way your own browser would and can hear it. The sign-in page is Instagram\'s own, and the session stays inside this app on your phone. It is optional.', [{ label: 'Open Instagram sign-in', clay: true, run: () => A.openLogin('https://www.instagram.com/accounts/login/') }, { label: 'Not now' }]);
+};
+window.onLogin = () => { igLine(); if (igIn()) { toast('Signed in. Retrying reels without a transcript.'); refresh(); } };
 $('sTidy').onclick = () => { $('dSet').close(); retidy(); };
 $('sShare').onclick = () => { $('dSet').close(); allowSharing(); };
 $('sTest').onclick = () => { $('dSet').close(); A ? A.testShare() : toast('Open this in the app'); };
@@ -977,10 +1106,11 @@ window.onBack = () => {
   await load(); items.forEach(i => { if (i.status === 'processing') i.status = 'saved'; });
   render(); await window.onShare();
   if (cfg().claudeKey || cfg().key) items.filter(i => i.status === 'saved').forEach(enqueue);
+  tidyFiles();
   if (A) for (const i of items.filter(i => !i.thumb && !i.thumbTried && (i.image || i.localFile)).slice(0, 40)) { await keepThumb(i); await save(i); }
   render();
 })();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { load().then(render); window.onShare(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(sprRaf); sprRaf = 0; } else { sprKick(); load().then(render); window.onShare(); } });
 </script>
 </body>
 </html>

@@ -283,6 +283,158 @@ public class MainActivity extends Activity {
             });
         }
 
+        // Optional sign-in, so the hidden browser view sees reels the way the user's own browser does. Cookies stay in this app.
+        @JavascriptInterface
+        public void openLogin(final String url) {
+            runOnUiThread(() -> {
+                final android.app.Dialog d = new android.app.Dialog(MainActivity.this, android.R.style.Theme_DeviceDefault_NoActionBar);
+                final WebView w = new WebView(MainActivity.this);
+                w.getSettings().setJavaScriptEnabled(true);
+                w.getSettings().setDomStorageEnabled(true);
+                w.setWebViewClient(new WebViewClient());
+                android.widget.LinearLayout col = new android.widget.LinearLayout(MainActivity.this);
+                col.setOrientation(android.widget.LinearLayout.VERTICAL);
+                col.setBackgroundColor(Color.BLACK);
+                android.widget.Button close = new android.widget.Button(MainActivity.this);
+                close.setText("Done");
+                close.setAllCaps(false);
+                close.setTextColor(Color.parseColor("#D97757"));
+                close.setBackgroundColor(Color.BLACK);
+                col.addView(close, new android.widget.LinearLayout.LayoutParams(-1, -2));
+                col.addView(w, new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+                close.setOnClickListener(v -> d.dismiss());
+                d.setOnDismissListener(x -> {
+                    android.webkit.CookieManager.getInstance().flush();
+                    w.destroy();
+                    web.evaluateJavascript("window.onLogin && window.onLogin()", null);
+                });
+                d.setContentView(col);
+                d.show();
+                w.loadUrl(url);
+            });
+        }
+
+        @JavascriptInterface
+        public boolean signedIn(String url) {
+            try {
+                String c = android.webkit.CookieManager.getInstance().getCookie(url);
+                return c != null && c.contains("sessionid=");
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void signOut() {
+            runOnUiThread(() -> {
+                android.webkit.CookieManager.getInstance().removeAllCookies(null);
+                android.webkit.CookieManager.getInstance().flush();
+            });
+        }
+
+        // Deletes downloaded media that no save still needs.
+        @JavascriptInterface
+        public void cleanFiles(final String keepJson) {
+            new Thread(() -> {
+                try {
+                    java.util.HashSet<String> keep = new java.util.HashSet<>();
+                    org.json.JSONArray a = new org.json.JSONArray(keepJson);
+                    for (int k = 0; k < a.length(); k++) keep.add(a.getString(k));
+                    File[] fs = filesDir.listFiles();
+                    long old = System.currentTimeMillis() - 10 * 60 * 1000;
+                    if (fs != null) for (File f : fs) if (!keep.contains(f.getName()) && f.lastModified() < old) f.delete();
+                } catch (Exception e) { }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void postJson(final int id, final String url, final String body, final String ua) {
+            new Thread(() -> {
+                try {
+                    HttpURLConnection c = open(url, ua);
+                    c.setRequestMethod("POST");
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
+                    int code = c.getResponseCode();
+                    if (code >= 400) throw new Exception("The site answered " + code);
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    try (InputStream in = c.getInputStream()) { pipe(in, bo, 3L * 1024 * 1024); }
+                    reply(id, true, bo.toString("UTF-8"));
+                } catch (Exception e) {
+                    reply(id, false, String.valueOf(e.getMessage()));
+                }
+            }).start();
+        }
+
+        // Opens a reel in a hidden browser view, lets it start playing, and notes the address of the video it loads.
+        @JavascriptInterface
+        public void sniffMedia(final int id, final String url) {
+            runOnUiThread(() -> {
+                final WebView w = new WebView(MainActivity.this);
+                final java.util.Set<String> found = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<String>());
+                final boolean[] done = {false};
+                final long[] firstAt = {0};
+                final int[] ticks = {0};
+                final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+                final Runnable[] poll = new Runnable[1];
+                final String play = "(function(){try{document.querySelectorAll('video').forEach(function(v){v.muted=true;try{v.play()}catch(e){}});"
+                        + "var b=document.querySelector('[aria-label=Play],[aria-label*=Play],.videoSpritePlayButton,[role=button]');if(b)b.click();}catch(e){}})()";
+                final String read = "(function(){var o=[];try{document.querySelectorAll('video,source').forEach(function(v){var s=v.currentSrc||v.src;if(s&&s.indexOf('http')==0)o.push(s)});"
+                        + "var B=String.fromCharCode(92),Q=String.fromCharCode(34);var t=document.documentElement.innerHTML.split(B+B+'/').join('/').split(B+'/').join('/').split(B+B+'u0026').join('&').split(B+'u0026').join('&').split('&amp;').join('&').split(B+Q).join(Q);"
+                        + "var re=new RegExp('video_url'+Q+':'+Q+'(https:[^'+Q+']+)','g'),m;while((m=re.exec(t)))o.push(m[1]);}catch(e){}return JSON.stringify(o)})()";
+                final Runnable finish = () -> {
+                    if (done[0]) return;
+                    done[0] = true;
+                    w.evaluateJavascript(read, v -> {
+                        org.json.JSONArray out = new org.json.JSONArray();
+                        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+                        try {
+                            org.json.JSONArray a = new org.json.JSONArray(String.valueOf(new org.json.JSONTokener(v).nextValue()));
+                            for (int k = 0; k < a.length(); k++) all.add(a.getString(k));
+                        } catch (Exception e) { }
+                        synchronized (found) { all.addAll(found); }
+                        for (String u : all) out.put(u.replaceAll("[&?]byte(start|end)=\\d+", ""));
+                        try { ((android.view.ViewGroup) w.getParent()).removeView(w); } catch (Exception e) { }
+                        w.destroy();
+                        reply(id, out.length() > 0, out.length() > 0 ? out.toString() : "No video found on the page");
+                    });
+                };
+                poll[0] = () -> {
+                    if (done[0]) return;
+                    ticks[0]++;
+                    if (ticks[0] == 2 || ticks[0] == 5) w.evaluateJavascript(play, null);
+                    boolean have = !found.isEmpty();
+                    if (have && firstAt[0] == 0) firstAt[0] = System.currentTimeMillis();
+                    if ((have && System.currentTimeMillis() - firstAt[0] > 2500) || ticks[0] > 16) { finish.run(); return; }
+                    h.postDelayed(poll[0], 1000);
+                };
+                WebSettings ws = w.getSettings();
+                ws.setJavaScriptEnabled(true);
+                ws.setDomStorageEnabled(true);
+                ws.setMediaPlaybackRequiresUserGesture(false);
+                ws.setLoadsImagesAutomatically(false);
+                w.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest r) {
+                        String u = r.getUrl().toString();
+                        if (u.startsWith("http") && (u.contains(".mp4") || u.contains(".m4a") || u.contains("/videoplayback"))) found.add(u);
+                        return null;
+                    }
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
+                        String sc = r.getUrl().getScheme();
+                        return sc == null || !(sc.equals("http") || sc.equals("https"));
+                    }
+                });
+                w.setAlpha(0.01f);
+                addContentView(w, new android.view.ViewGroup.LayoutParams(320, 480));
+                w.setTranslationX(-4000f);
+                h.postDelayed(poll[0], 1000);
+                w.loadUrl(url);
+            });
+        }
+
         @JavascriptInterface
         public void download(final int id, final String url) {
             new Thread(() -> {
