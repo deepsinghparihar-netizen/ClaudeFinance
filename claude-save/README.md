@@ -1,24 +1,32 @@
 # Claude Save
 
-Share a reel or article from your Pixel 7. It saves the link, transcribes the audio, writes the summary and core idea, and files it under a category.
+A personal Android app. Share a reel or article to it from Instagram or Chrome. It saves the link, transcribes video, writes a summary, core idea and category, and keeps everything searchable.
 
 ## How it works
-1. `index.html` is an installable web app (PWA). Once installed, Android lists "Claude Save" in the Share sheet.
-2. The share lands in the app. It stores the item on your phone (IndexedDB) straight away, so nothing is lost if you are offline.
-3. The app calls `worker/worker.js`, a free Cloudflare Worker that holds your keys:
-   - `/extract` reads the page's title, caption and article text.
-   - `/transcribe-url` and `/transcribe-file` send audio to Groq Whisper (free).
-   - `/analyze` asks Gemini (free tier) for summary, idea, about, category, tags and takeaways.
 
-## Set up (all free)
-1. Keys: get a Gemini key at aistudio.google.com and a Groq key at console.groq.com.
-2. Backend: `npm i -g wrangler && wrangler deploy`, then
-   `wrangler secret put GEMINI_API_KEY`, `GROQ_API_KEY`, `APP_TOKEN` (any long random string).
-3. App: deploy this folder to Cloudflare Pages (it must sit at the site root, because the share target is `/share`).
-4. On the Pixel: open the Pages URL in Chrome, menu, Install app. Open it, Settings, paste the Worker URL and token.
-5. Share a reel from Instagram, choose Claude Save.
+- A native Android shell (Java) hosts a WebView that loads `web/` from the app assets.
+- There is no server. The app calls the Claude API directly for analysis, scripts and the Ask chat, and the Gemini API only to transcribe audio.
+- Keys are pasted in Settings and stay on the phone.
+- Data lives in IndexedDB on the device. Export and restore are in Settings.
 
-## Known limits
-- Instagram blocks most automated video downloads. For public reels the Worker tries the link; if it cannot get the video you still get the caption, summary and category. To force a full transcript, screen-record or download the reel and share that video file to Claude Save (up to 24 MB).
-- Categories are set in `CATEGORIES` in `worker/worker.js`. Edit them to suit.
-- Local test: `python3 -m http.server 8080` in this folder.
+## Build
+
+```
+cd android
+ANDROID_HOME=/opt/android-sdk gradle assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Design assets
+
+The look follows the Claude Launcher. Its fonts and Clawd poses are not stored in this public repository. To use them, copy these into `web/private/` before building:
+
+- `sans.ttf` and `serif.ttf` from the launcher's `assets/fonts/`
+- `clawd.json` from the launcher's `assets/`
+
+Without them the app falls back to Source Serif 4 and a simple drawn Clawd.
+
+## Sharing
+
+The app registers for text, video and audio shares, plus a direct share shortcut. In Instagram: reel, paper plane, Share to, Claude Save. Settings has "Allow in Android" and "Try the share menu".

@@ -1,6 +1,14 @@
 package in.sivananda.claudesave;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
+import java.util.Collections;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -73,8 +81,36 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        publishShareShortcut();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
         handle(getIntent());
         web.loadUrl("https://" + HOST + "/assets/index.html");
+    }
+
+    /** Puts Claude Save in the top row of the Android Share menu (Direct Share). */
+    private void publishShareShortcut() {
+        try {
+            ShortcutInfoCompat sc = new ShortcutInfoCompat.Builder(this, "claude-save-share")
+                    .setShortLabel("Claude Save")
+                    .setLongLabel("Save to Claude Save")
+                    .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                    .setLongLived(true)
+                    .setCategories(Collections.singleton("in.sivananda.claudesave.category.SAVE"))
+                    .setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_VIEW))
+                    .build();
+            ShortcutManagerCompat.pushDynamicShortcut(this, sc);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        web.evaluateJavascript("window.onBack ? window.onBack() : false", v -> {
+            if (!"true".equals(v)) finish();
+        });
     }
 
     @Override
@@ -215,6 +251,46 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void haptic() {
             runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP));
+        }
+
+        @JavascriptInterface
+        public String paste() {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                ClipData d = cm.getPrimaryClip();
+                return d != null && d.getItemCount() > 0 ? String.valueOf(d.getItemAt(0).coerceToText(MainActivity.this)) : "";
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean notificationsAllowed() {
+            return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled();
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+
+        @JavascriptInterface
+        public void testShare() {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "https://www.instagram.com/reel/claude-save-test/");
+            startActivity(Intent.createChooser(i, "Share to Claude Save"));
+        }
+
+        @JavascriptInterface
+        public void keepAlive(final boolean on) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(MainActivity.this, KeepAliveService.class);
+                    if (on) startForegroundService(i); else stopService(i);
+                } catch (Exception ignored) {
+                }
+            });
         }
 
         @JavascriptInterface
