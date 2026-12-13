@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
                 if (mime == null) mime = i.getType();
                 File out = new File(filesDir, "shared_" + System.currentTimeMillis() + ext(mime));
                 try (InputStream in = getContentResolver().openInputStream(u); OutputStream os = new FileOutputStream(out)) {
-                    copy(in, os, MAX_MEDIA);
+                    pipe(in, os, MAX_MEDIA);
                 }
                 o.put("file", out.getName());
                 o.put("mime", mime);
@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
         return ".mp4";
     }
 
-    private static void copy(InputStream in, OutputStream out, long max) throws Exception {
+    private static void pipe(InputStream in, OutputStream out, long max) throws Exception {
         byte[] buf = new byte[16384];
         long total = 0;
         int n;
@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
                     if (code >= 400) throw new Exception("The site answered " + code);
                     ByteArrayOutputStream bo = new ByteArrayOutputStream();
                     try (InputStream in = c.getInputStream()) {
-                        copy(in, bo, 3L * 1024 * 1024);
+                        pipe(in, bo, 3L * 1024 * 1024);
                     } catch (Exception e) {
                         if (bo.size() == 0) throw e;
                     }
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
                     if (mime != null) mime = mime.split(";")[0].trim();
                     File out = new File(filesDir, "media_" + System.currentTimeMillis() + ext(mime));
                     try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
-                        copy(in, os, MAX_MEDIA);
+                        pipe(in, os, MAX_MEDIA);
                     }
                     JSONObject o = new JSONObject();
                     o.put("name", out.getName());
