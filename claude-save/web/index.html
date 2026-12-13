@@ -41,17 +41,13 @@ p{margin:0}
 .ibtn svg{width:22px;height:22px;stroke:var(--icon);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* the figure */
-.hero{display:flex;flex-direction:column;align-items:center;padding:20px 24px 8px;text-align:center}
 .clawd{display:block}
 .clawd .eye{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}
 .clawd.busy .eye{animation:blink 1.2s infinite}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.2)}}
 .spr{image-rendering:pixelated;display:block}
-.hero .spr,.hero .clawd{margin-bottom:18px}
-.greet{font-size:28px;line-height:1.2;font-weight:360;text-wrap:balance;max-width:20em}
 .fig{font-size:44px;line-height:1.1;font-weight:360;font-feature-settings:"lnum","tnum"}
 .figlabel{color:var(--t2);font-size:15px;margin-top:2px}
-.herosub{color:var(--t2);font-size:14px;margin-top:10px;font-feature-settings:"tnum"}
 
 /* chips: thin, outlined, no fill until chosen */
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 16px}.chips::-webkit-scrollbar{display:none}
@@ -91,7 +87,7 @@ main.fresh>*{animation:rise .34s var(--arrive) both}main.fresh>*:nth-child(2){an
 .card{background:var(--card);border-radius:16px;overflow:hidden}
 ul{list-style:none;margin:0;padding:0}
 li{border-top:1px solid var(--line)}li:first-child{border-top:0}
-li.sel{background:var(--elev)}
+li.sel{background:var(--elev)}li[data-id]{scroll-margin-top:190px}
 .row{display:flex;gap:14px;padding:16px 16px 16px 18px;align-items:flex-start;min-height:52px;user-select:none;-webkit-user-select:none;transition:background .14s}
 .row:active{background:var(--elev)}
 .chk{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:1px 0 0;border:1.5px solid var(--chip);border-radius:50%;background:transparent;position:relative}
@@ -184,6 +180,9 @@ li.open .detail{grid-template-rows:1fr}
 .rbtn.send{background:var(--clay)}.rbtn.send:active{background:var(--clay-p)}
 .rbtn.send svg{stroke:var(--on-clay);stroke-width:2.2}
 .rbtn.send:disabled{background:var(--btn)}.rbtn.send:disabled svg{stroke:var(--t3)}
+.buddy{position:fixed;right:18px;bottom:calc(var(--ch,84px) - 14px);z-index:9;border:0;background:none;padding:8px 6px 0;min-width:48px;min-height:44px;display:grid;place-items:end center;transition:transform .2s var(--over)}
+.buddy:active{transform:scale(.9)}.buddy.hop{animation:hop .5s var(--over)}
+@keyframes hop{40%{transform:translateY(-10px)}}
 .selbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:11;max-width:616px;margin:0 auto;background:var(--elev);border:1px solid var(--line-on);border-radius:24px;padding:8px;display:none;gap:6px;align-items:center;overflow-x:auto}
 .selbar.on{display:flex}
 .selbar b{padding:0 10px;font-weight:500;white-space:nowrap}
@@ -236,7 +235,6 @@ select.in{appearance:none}
       <button class="ibtn" id="bSet" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
   </div>
-  <div class="hero" id="hero"></div>
   <div class="bar" id="bar">
     <div class="chips center" id="views"></div>
     <div id="libtools">
@@ -252,6 +250,7 @@ select.in{appearance:none}
   <textarea id="cIn" rows="1" placeholder="Paste a link or ask" autocomplete="off"></textarea>
   <button class="rbtn send" id="bSend" aria-label="Send" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div></div>
+<button class="buddy" id="buddy" aria-label="Clawd. Tap to save the link you copied. Double tap for a save to use."></button>
 <div class="selbar" id="selbar"><b id="selN">0</b><button data-s="pin">Pin</button><button data-s="cat">Category</button><button data-s="proj">Project</button><button data-s="brief">Copy brief</button><button data-s="del">Delete</button><button data-s="x">Cancel</button></div>
 <div class="snack" id="snack"><span id="snackT"></span><button id="snackB"></button></div>
 
@@ -295,8 +294,7 @@ select.in{appearance:none}
   <p class="note">Both keys stay on this phone. Claude writes the summaries, scripts and answers. Gemini only listens to video, because Claude cannot.</p>
   <div class="pills"><button class="pill" type="button" id="sTestKeys">Test the keys</button><button class="pill" type="button" id="sShow">Show keys</button></div>
   <p class="note" id="sKeyRes" style="display:none"></p>
-  <div class="sect">You and your phone</div>
-  <label class="f">Name in the greeting<input class="in" id="sName" autocomplete="off"></label>
+  <div class="sect">Your phone</div>
   <div class="line" id="sShare" role="button"><span>Sharing and notifications</span><span class="v" id="sShareV"></span></div>
   <div class="line" id="sTest" role="button"><span>Try the share menu</span><span class="v">Opens Android's Share</span></div>
   <div class="sect">Library</div>
@@ -356,7 +354,7 @@ function mountSprites() {
 function sprTick(t) {
   let any = false;
   document.querySelectorAll('canvas[data-spr]').forEach(c => {
-    const S = c._m && sprCache[c.dataset.spr]; if (!S) return; any = true;
+    const S = c._m && sprCache[c.dataset.spr]; if (!S) return; any = true; if (c.dataset.still) return;
     const i = Math.max(0, Math.floor((t - c._t0) * S.fps / 1000)) % S.frames.length; if (i !== c._i) { c._i = i; drawSprite(c, S, i); }
   });
   sprRaf = any ? requestAnimationFrame(sprTick) : 0;
@@ -543,7 +541,7 @@ ${src}`;
     const a = c.claudeKey ? await claude(prompt) : await gemini([{ text: prompt }]);
     Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, use: a.use || '', tags: a.tags || [], takeaways: a.takeaways || [] });
     if (!item.catLocked) { item.category = matchCat(a.category, c) || (c.cats.includes('Other') ? 'Other' : c.cats[c.cats.length - 1]); item.why = a.why || ''; }
-    item.status = 'done'; item.step = ''; item.tries = 0;
+    item.status = 'done'; item.step = ''; item.tries = 0; setTimeout(() => buddyPlay('Excited', 2200), 50);
   } catch (e) {
     const soft = /busy|limit reached|Failed to fetch|NetworkError|timed out/i.test(e.message);
     if (soft && (item.tries || 0) < 2) { item.tries = (item.tries || 0) + 1; item.status = 'saved'; item.error = (navigator.onLine === false ? 'No connection.' : e.message) + ' It will try again by itself.'; const id = item.id; setTimeout(() => { const x = items.find(i => i.id === id); if (x && x.status === 'saved') enqueue(x); }, 25000); }
@@ -598,34 +596,13 @@ function render() {
   $('bar').classList.toggle('nolib', view !== 'lib'); $('qw').classList.toggle('has', !!$('q').value);
   $('selbar').classList.toggle('on', selected.size > 0); $('composer').style.display = selected.size ? 'none' : ''; $('selN').textContent = selected.size + ' selected';
   $('title').textContent = { lib: 'Claude Save', ask: 'Ask your saves', proj: 'Projects' }[view];
-  renderHero();
+  buddySync();
   ({ lib: renderLib, ask: renderAsk, proj: renderProj })[view]();
   const key = view + '|' + filter + '|' + sortBy; if (key !== lastKey) { lastKey = key; const m = $('main'); m.classList.remove('fresh'); void m.offsetWidth; m.classList.add('fresh'); clearTimeout(m._f); m._f = setTimeout(() => m.classList.remove('fresh'), 700); }
   mountSprites(); syncH();
 }
 const renderSoft = () => { if (view === 'lib' || view === 'proj') render(); };
-function greet() {
-  const n = cfg().name || 'Pranava', d = new Date(), m = d.getHours() * 60 + d.getMinutes(), day = d.getDay();
-  let L;
-  if (m < 240) L = ['Still up, {n}?', 'Hello, night owl', 'Even Claude is asleep', 'Tomorrow-you says hi'];
-  else if (m < 390) L = ['Brahma muhurta, {n}', 'Up before the sun, {n}?', 'Early start, {n}'];
-  else if (m < 720) L = ['Morning, {n}', 'Coffee and Claude time?', 'Back at it, {n}', 'Fresh context window, {n}'];
-  else if (m < 1020) L = ['Afternoon, {n}', 'What are we making, {n}?', 'Halfway there, {n}'];
-  else if (m < 1185) L = ['Evening, {n}', 'Golden hour, {n}', 'Shoot or edit, {n}?'];
-  else if (m < 1260) L = ['Satsang time, {n}', 'Evening, {n}', "Kirtan o'clock, {n}"];
-  else L = ['Winding down, {n}?', 'One more reel, {n}?', 'Screens off soon, {n}?'];
-  if (m >= 360 && m < 1020) { if (day === 1) L.unshift('Monday again, {n}'); if (day === 5) L.unshift('Happy Friday, {n}'); if (day === 0) L.unshift('Happy Sunday, {n}'); }
-  return L[(Math.floor(Date.now() / 864e5) * 31) % L.length].replace('{n}', n);
-}
 function setHtml(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; mountSprites(); } }
-function renderHero() {
-  const h = $('hero');
-  if (view !== 'lib') { h.style.display = 'none'; return; }
-  h.style.display = '';
-  const used = items.filter(i => i.used).length, todo = items.length - used, work = items.some(i => i.status === 'processing');
-  const sub = items.length ? `${todo} ${todo === 1 ? 'save' : 'saves'} to use, ${used} used${work ? '. Filing now.' : ''}` : 'Share a reel or an article and it files itself.';
-  setHtml(h, sprite(work ? 'Laptop' : items.length ? 'Swaying' : 'Waving', 4) + `<div class="greet serif">${esc(greet())}</div><div class="herosub">${sub}</div>`);
-}
 function setupCard() {
   const c = cfg();
   const st = (ok, n, t, small) => `<div class="step ${ok ? 'ok' : ''}"><b>${ok ? ICON.check.replace('<svg', '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"') : n}</b><div>${t}${small ? `<small>${small}</small>` : ''}</div></div>`;
@@ -636,12 +613,13 @@ function setupCard() {
     ${st(items.length > 0, 3, 'Share a reel', 'In Instagram: paper plane, Share to, then Claude Save.')}
     <div class="pills"><button class="pill clay" id="goSet">Open settings</button></div></div>`;
 }
+let nextSkip = 0;
 function resurface() {
   const un = items.filter(i => !i.used && i.status === 'done').sort((a, b) => a.savedAt - b.savedAt);
-  if (un.length < 3 || filter !== 'all' || $('q').value.trim()) return '';
-  const it = un[Math.floor(Date.now() / 864e5) % un.length];
-  return `<div class="panel" data-id="${it.id}" style="gap:8px">${sprite('Lightbulb', 2)}<div class="note">Worth another look</div><div class="serif" style="font-size:20px;line-height:1.3">${esc(it.aiTitle || it.title)}</div><p>${esc(it.idea || '')}</p>
-    <div class="pills"><button class="pill clay" data-r="open">Open</button><button class="pill" data-r="used">I used it</button></div></div>`;
+  if (un.length < 2 || filter !== 'all' || $('q').value.trim()) return '';
+  const it = un[(Math.floor(Date.now() / 864e5) + nextSkip) % un.length];
+  return `<div class="panel" data-id="${it.id}" style="gap:6px;padding:16px 18px;margin-top:4px"><div class="note" style="color:var(--clay)">Use next</div><div class="serif" style="font-size:19px;line-height:1.3">${esc(it.aiTitle || it.title)}</div><p style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(it.use || it.idea || '')}</p>
+    <div class="pills" style="margin-top:6px"><button class="pill clay" data-r="open">Open</button><button class="pill" data-r="used">Used it</button><button class="pill" data-r="skip">Another</button></div></div>`;
 }
 function renderLib() {
   const q = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -750,7 +728,7 @@ $('main').addEventListener('click', async e => {
   if (e.target.dataset.sug) return ask(e.target.dataset.sug);
   if (e.target.dataset.ref) { const it = ctxItems[e.target.dataset.ref - 1]; if (it) { view = 'lib'; filter = 'all'; $('q').value = ''; open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'center' }), 60); } return; }
   const rs = e.target.closest('[data-r]');
-  if (rs) { const it = items.find(x => x.id === rs.closest('[data-id]').dataset.id); if (rs.dataset.r === 'used') { it.used = true; await save(it); tick(); return render(); } open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'center' }), 50); return; }
+  if (rs) { if (rs.dataset.r === 'skip') { nextSkip++; tick(); return render(); } const it = items.find(x => x.id === rs.closest('[data-id]').dataset.id); if (rs.dataset.r === 'used') { it.used = true; await save(it); tick(); return render(); } open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'center' }), 50); return; }
   const pr = e.target.closest('[data-proj]');
   if (pr && !e.target.closest('li')) {
     const name = pr.dataset.proj, l = items.filter(i => i.project === name), a = e.target.dataset.pa;
@@ -877,10 +855,38 @@ $('bPlus').onclick = async () => {
   else { const n = await askText('Project name'); if (n && !getProjects().includes(n)) { setProjects([...getProjects(), n]); view = 'proj'; projOpen.add(n); render(); } }
 };
 
+// --- Clawd in the corner: one tap saves the copied link, two taps open a save to use
+let buddyPose = '', buddyT = 0, buddyHold = 0;
+function setBuddy(name, still) {
+  const key = name + (still ? '-s' : ''); if (buddyPose === key) return; buddyPose = key;
+  $('buddy').innerHTML = SPR && SPR[name] ? `<canvas class="spr" data-spr="${name}" data-px="2" ${still ? 'data-still="1"' : ''}></canvas>` : clawd().replace('<svg', '<svg width="44"'); mountSprites();
+}
+function buddySync() {
+  $('buddy').style.display = selected.size ? 'none' : '';
+  if (Date.now() < buddyHold) return;
+  if (items.some(i => i.status === 'processing')) setBuddy('Laptop'); else setBuddy('Swaying', true);
+}
+function buddyPlay(name, ms = 2600) { buddyHold = Date.now() + ms; setBuddy(name); clearTimeout(buddyT); buddyT = setTimeout(() => { buddyHold = 0; buddySync(); }, ms); }
+setInterval(() => { if (!document.hidden && !still && Date.now() > buddyHold && !items.some(i => i.status === 'processing')) buddyPlay(['LookingAround', 'Swaying', 'Waving'][Math.floor(Math.random() * 3)], 3000); }, 24000);
+async function buddyTap() {
+  tick(); const p = A ? A.paste() : '', url = findUrl(p || '');
+  if (!url) { buddyPlay('LookingAround', 2000); return snack('Copy a link first, then tap Clawd. Double tap for a save to use.'); }
+  const n = items.length; view = 'lib'; await addItem({ url });
+  if (items.length > n) { buddyPlay('Excited', 2200); snack('Saved the copied link. Filing now.'); }
+}
+function buddyDouble() {
+  tick(); const un = items.filter(i => !i.used && i.status === 'done');
+  if (!un.length) { buddyPlay('Disappointed', 2200); return toast('No unused saves yet'); }
+  const it = un[Math.floor(Math.random() * un.length)]; buddyPlay('Pointing', 2400);
+  view = 'lib'; filter = 'all'; $('q').value = ''; open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+}
+let tapT = 0;
+$('buddy').onclick = () => { const b = $('buddy'); b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); if (tapT) { clearTimeout(tapT); tapT = 0; return buddyDouble(); } tapT = setTimeout(() => { tapT = 0; buddyTap(); }, 280); };
+
 // --- settings and chrome
 const toMarkdown = () => { const by = {}; items.forEach(i => (by[i.category] ||= []).push(i)); return '# Claude Save library\n\n' + Object.entries(by).map(([c, l]) => `## ${c}\n\n` + l.map(i => `### ${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || ''}\n\n**Idea:** ${i.idea || ''}\n\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}\n`).join('\n')).join('\n'); };
 $('bExport').onclick = () => items.length ? shareOut(toMarkdown()) : toast('Nothing to export yet');
-$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sCats').value = c.cats.join('\n'); $('sName').value = c.name || 'Pranava'; $('sRestore').value = ''; $('sKeyRes').style.display = 'none'; $('sClaude').type = $('sKey').type = 'password'; $('sShow').textContent = 'Show keys'; const ok = notifOk(); $('sShareV').textContent = ok ? 'Allowed' : 'Allow in Android'; $('sShareV').className = 'v ' + (ok ? 'ok' : 'go'); $('dSet').showModal(); };
+$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sCats').value = c.cats.join('\n'); $('sRestore').value = ''; $('sKeyRes').style.display = 'none'; $('sClaude').type = $('sKey').type = 'password'; $('sShow').textContent = 'Show keys'; const ok = notifOk(); $('sShareV').textContent = ok ? 'Allowed' : 'Allow in Android'; $('sShareV').className = 'v ' + (ok ? 'ok' : 'go'); $('dSet').showModal(); };
 $('sShow').onclick = () => { const on = $('sClaude').type === 'password'; $('sClaude').type = $('sKey').type = on ? 'text' : 'password'; $('sShow').textContent = on ? 'Hide keys' : 'Show keys'; };
 $('sTestKeys').onclick = async () => {
   const out = $('sKeyRes'); out.style.display = ''; out.style.color = ''; out.textContent = 'Testing...'; const res = [];
@@ -896,7 +902,7 @@ $('sBackup').onclick = () => shareOut('CLAUDESAVE-BACKUP\n' + JSON.stringify({ i
 $('fSet').onsubmit = async e => {
   if (e.submitter?.value !== 'go') return;
   const cats = $('sCats').value.split('\n').map(s => s.trim()).filter(Boolean);
-  saveCfg({ name: $('sName').value.trim() || 'Pranava', claudeKey: $('sClaude').value.trim(), claudeModel: $('sClaudeModel').value.trim() || 'claude-haiku-5-5', key: $('sKey').value.trim(), model: $('sModel').value.trim() || 'gemini-2.5-flash', cats: cats.length ? cats : DEFAULT_CATS });
+  saveCfg({ claudeKey: $('sClaude').value.trim(), claudeModel: $('sClaudeModel').value.trim() || 'claude-haiku-5-5', key: $('sKey').value.trim(), model: $('sModel').value.trim() || 'gemini-2.5-flash', cats: cats.length ? cats : DEFAULT_CATS });
   const r = $('sRestore').value.trim().replace(/^CLAUDESAVE-BACKUP\s*/, '');
   if (r) { try { const d = JSON.parse(r), arr = Array.isArray(d) ? d : d.items; for (const it of arr) await save(it); if (d.projects) setProjects([...new Set([...getProjects(), ...d.projects])]); await load(); toast(`Restored ${arr.length} items`); } catch { toast('That backup text did not read'); } }
   render(); items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue);
