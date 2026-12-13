@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Claude Save</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* Same design system as the Gudur Shot List and poster editor: cream ground, white panels, thin teal-grey lines, Space Grotesk headings, Inter text. */
+:root{
+  --bg:#F5F3EF; --panel:#FFFFFF; --tint:#D3E3E8; --ink:#12303D; --muted:#55707C;
+  --accent:#147AA5; --deep:#0D5A7B; --line:#C9D9DF; --done:#3E7C59; --warn:#9A5B13; --err:#B3402F; --spark:#D97757;
+  --display:"Space Grotesk","Helvetica Neue",Arial,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0E1D24; --panel:#152A34; --tint:#1C3945; --ink:#E8F1F4; --muted:#9DB6C0;
+  --accent:#5DB8DD; --deep:#93C6DC; --line:#2B4955; --done:#7CC79C; --warn:#E3A85A; --err:#EE8B7B; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0E1D24; --panel:#152A34; --tint:#1C3945; --ink:#E8F1F4; --muted:#9DB6C0;
+  --accent:#5DB8DD; --deep:#93C6DC; --line:#2B4955; --done:#7CC79C; --warn:#E3A85A; --err:#EE8B7B; color-scheme:dark }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:680px;margin:0 auto;padding-block:20px 96px;padding-inline:16px;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-size:1.7rem;line-height:1.15;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:1.15rem;margin:0;text-wrap:balance}
+p{margin:0}.lede{color:var(--muted)}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:9px;background:var(--spark);display:grid;place-items:center;flex:none}
+.mark svg{width:20px;height:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+button{font:inherit;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{font-weight:600;font-size:.92rem;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn.quiet{background:transparent}
+.btn.danger{color:var(--err)}
+.btn:disabled{opacity:.55}
+.icon{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;padding:0}
+.icon svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);margin-inline:-16px;padding-inline:16px}
+.count{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-variant-numeric:tabular-nums}
+.count strong{font-family:var(--display);font-size:1.1rem}
+.note{font-size:.92rem;color:var(--muted)}
+.track{height:6px;background:var(--tint);border-radius:3px;overflow:hidden}
+.fill{height:100%;background:var(--accent);width:0;transition:width .3s}
+.search{width:100%;font:inherit;font-size:.95rem;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.filters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+.filters button{font-size:.9rem;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.filters button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:var(--bg)}
+.filters .sep{flex:none;width:1px;background:var(--line);margin-block:4px}
+
+section{display:flex;flex-direction:column;gap:8px}
+ul{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+li{border-top:1px solid var(--line)}li:first-child{border-top:0}
+.row{display:flex;gap:12px;padding:12px;align-items:flex-start}
+input[type=checkbox]{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--accent)}
+.txt{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.t{font-weight:600;overflow-wrap:anywhere}
+.d{font-size:.92rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+li.used .t{text-decoration:line-through;color:var(--muted)}
+.thumb{width:56px;height:56px;border-radius:8px;object-fit:cover;background:var(--tint);flex:none}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;background:var(--tint);color:var(--deep);padding:2px 7px;border-radius:4px}
+.tag.got{background:transparent;border:1px solid var(--done);color:var(--done)}
+.tag.again{background:transparent;border:1px solid var(--warn);color:var(--warn)}
+.tag.err{background:transparent;border:1px solid var(--err);color:var(--err)}
+.tag.pin{background:var(--spark);color:#fff}
+.pulse{animation:p 1.2s ease-in-out infinite}@keyframes p{50%{opacity:.45}}
+
+.detail{display:none;background:var(--tint);padding:14px;flex-direction:column;gap:10px}
+li.open .detail{display:flex}
+.detail h3{font-family:var(--body);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 2px;font-weight:600}
+.detail ul.k{background:none;border:0;border-radius:0;padding-left:18px;list-style:disc;overflow:visible}
+.detail ul.k li{border:0;padding:1px 0}
+.detail details summary{cursor:pointer;color:var(--deep);font-weight:600;font-size:.92rem}
+.detail details p{margin-top:6px;white-space:pre-wrap;font-size:.92rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.cats{display:flex;gap:6px;flex-wrap:wrap}
+.cats button{font-size:.8rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.cats button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:var(--bg)}
+.plain{background:var(--tint);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.plain ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--accent);border:0;display:grid;place-items:center;box-shadow:0 8px 22px rgba(6,40,58,.3)}
+.fab svg{width:26px;height:26px;stroke:var(--bg);stroke-width:2.2;fill:none;stroke-linecap:round}
+
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(92vw,520px);padding:18px;max-height:88vh}
+dialog::backdrop{background:rgba(6,20,28,.6)}
+dialog form{display:flex;flex-direction:column;gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:600}
+.in{font:inherit;font-size:.95rem;font-weight:400;color:var(--ink);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);width:100%}
+textarea.in{resize:vertical;min-height:70px}
+
+/* The sheet that appears when you share from Instagram */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(6,20,28,.55);display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet .card{width:100%;max-width:680px;margin:0 auto;background:var(--bg);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-bottom:0}
+.step{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none}
+.dot.ok{background:var(--done)}.dot.bad{background:var(--err)}
+
+.empty{display:flex;flex-direction:column;gap:12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.92rem;display:none;z-index:40;max-width:88vw}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <div class="top">
+      <div class="brand">
+        <div class="mark"><svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z" fill="#fff"/></svg></div>
+        <h1>Claude Save</h1>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="icon" id="bExport" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></button>
+        <button class="icon" id="bSet" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg></button>
+      </div>
+    </div>
+    <p class="lede">Everything you share from Instagram or the web, transcribed, summarised and filed. Tick a row once you have used it.</p>
+  </header>
+
+  <div class="bar">
+    <div class="count"><strong id="num">0 saved</strong><span class="note" id="left"></span></div>
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <input class="search" id="q" type="search" placeholder="Search summaries, transcripts, tags" aria-label="Search">
+    <div class="filters" id="filters"></div>
+  </div>
+
+  <div id="groups" style="display:flex;flex-direction:column;gap:22px"></div>
+</div>
+
+<button class="fab" id="bAdd" aria-label="Add a link"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<!-- Share sheet -->
+<div class="sheet" id="sheet"><div class="card">
+  <div class="top"><h2 id="shTitle">Saved</h2><span class="tag got" id="shState">Saved</span></div>
+  <div class="step"><span class="dot pulse" id="shDot"></span><span id="shStep">Starting</span></div>
+  <p class="note" id="shUrl" style="overflow-wrap:anywhere"></p>
+  <label class="f">Why you saved it (optional)<textarea class="in" id="shNote" rows="2" placeholder="For example: use for the Shivaratri reel"></textarea></label>
+  <div><div class="note" style="margin-bottom:6px;font-weight:600">Category</div><div class="cats" id="shCats"></div></div>
+  <div class="actions"><button class="btn primary" id="shDone">Back to Instagram</button><button class="btn" id="shOpen">Open library</button></div>
+</div></div>
+
+<dialog id="dAdd"><form method="dialog" id="fAdd">
+  <h2>Save a link</h2>
+  <label class="f">Link<input class="in" id="aUrl" inputmode="url" placeholder="Paste an Instagram or article link"></label>
+  <label class="f">Your note (optional)<textarea class="in" id="aNote" rows="2"></textarea></label>
+  <div class="actions"><button class="btn primary" value="go">Save</button><button class="btn" value="x">Cancel</button></div>
+</form></dialog>
+
+<dialog id="dSet"><form method="dialog" id="fSet">
+  <h2>Settings</h2>
+  <label class="f">Claude API key<input class="in" id="sClaude" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+  <label class="f">Claude model<input class="in" id="sClaudeModel"></label>
+  <p class="note">Writes the summary, idea, takeaways and category. The key stays on this phone and is only sent to Anthropic.</p>
+  <label class="f">Gemini API key (optional, free, for video transcripts)<input class="in" id="sKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
+  <p class="note">Claude cannot listen to audio, so Gemini does the transcript only. Get a free key at aistudio.google.com/apikey.</p>
+  <input type="hidden" id="sModel">
+  <label class="f">Categories, one per line<textarea class="in" id="sCats" rows="7"></textarea></label>
+  <label class="f">Theme<select class="in" id="sTheme"><option value="auto">Follow phone</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label class="f">Restore from a backup (paste the backup text)<textarea class="in" id="sRestore" rows="2"></textarea></label>
+  <div class="actions"><button class="btn primary" value="go">Save settings</button><button class="btn" value="x">Cancel</button><button class="btn quiet" type="button" id="sBackup">Share backup</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= helpers =================
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const A = window.Android || null;
+const DEFAULT_CATS = ['AI and Tools', 'Scripts and Writing', 'Video Editing', 'Ashram Video Templates', 'Articles and Reading', 'Ideas and Inspiration', 'Other'];
+const cfg = () => ({ claudeKey: '', claudeModel: 'claude-haiku-5-5', key: '', model: 'gemini-2.5-flash', theme: 'auto', cats: DEFAULT_CATS, ...JSON.parse(localStorage.getItem('cfg') || '{}') });
+const saveCfg = c => localStorage.setItem('cfg', JSON.stringify(c));
+let toastT; const toast = m => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 2600); };
+const findUrl = (...p) => (p.join(' ').match(/https?:\/\/[^\s]+/) || [])[0] || '';
+const applyTheme = () => { const t = cfg().theme; t === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.dataset.theme = t; };
+
+// ================= storage =================
+const DB = new Promise((res, rej) => { const r = indexedDB.open('claude-save', 1); r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const tx = async (m, fn) => { const db = await DB; return new Promise((res, rej) => { const t = db.transaction('items', m); const o = fn(t.objectStore('items')); t.oncomplete = () => res(o.result); t.onerror = () => rej(t.error); }); };
+let items = [];
+const load = async () => { items = await tx('readonly', s => s.getAll()); };
+const save = it => tx('readwrite', s => s.put(it));
+const remove = id => tx('readwrite', s => s.delete(id));
+
+// ================= native bridge =================
+const pending = {}; let nId = 0;
+window.__cb = (id, ok, payload) => { const p = pending[id]; if (!p) return; delete pending[id]; ok ? p.res(payload) : p.rej(new Error(payload)); };
+const nat = (fn, ...a) => new Promise((res, rej) => { if (!A) return rej(new Error('Open this in the Claude Save app.')); const id = ++nId; pending[id] = { res, rej }; A[fn](id, ...a); });
+const copy = async t => { if (A) A.copy(t); else await navigator.clipboard.writeText(t); toast('Copied'); };
+const shareOut = t => A ? A.shareText(t) : copy(t);
+
+// ================= pipeline =================
+const IG_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+const WEB_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
+async function extract(item) {
+  const ig = /instagram\.com/.test(item.url);
+  const html = await nat('fetchText', item.url, ig ? IG_UA : WEB_UA);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const m = p => (doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`) || {}).content || '';
+  item.platform = ig ? 'Instagram' : /youtu/.test(item.url) ? 'YouTube' : (m('og:site_name') || new URL(item.url).hostname.replace(/^www\./, ''));
+  item.title = m('og:title') || doc.title || '';
+  item.description = m('og:description') || m('description');
+  item.image = m('og:image');
+  item.videoUrl = m('og:video:secure_url') || m('og:video');
+  if (!ig) {
+    doc.querySelectorAll('script,style,nav,footer,header,aside,noscript').forEach(n => n.remove());
+    item.text = ((doc.querySelector('article') || doc.body).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20000);
+  }
+}
+
+async function mediaPart(item) {
+  let name, mime;
+  if (item.localFile) { name = item.localFile; mime = item.localMime; }
+  else if (item.videoUrl) {
+    try { const r = JSON.parse(await nat('download', item.videoUrl)); name = r.name; mime = r.mime; }
+    catch (e) { item.transcriptNote = 'Instagram did not allow the video download. Share the video file itself to get a transcript.'; return null; }
+  } else { item.transcriptNote = 'Instagram did not give the video to the app. Screen-record it and share the recording to get a transcript.'; return null; }
+  const blob = await (await fetch('/files/' + name)).blob();
+  if (blob.size > 14 * 1024 * 1024) { item.transcriptNote = 'Video is over 14 MB, so only the caption was used.'; return null; }
+  return { inline_data: { mime_type: mime || 'video/mp4', data: await b64(blob) } };
+}
+
+async function gemini(parts) {
+  const c = cfg();
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.key },
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } })
+  });
+  if (r.status === 429) throw new Error('Gemini free limit reached for now. It will retry when you open the app.');
+  if (r.status === 400 || r.status === 403) throw new Error('Gemini refused the request. Check your key in Settings.');
+  if (!r.ok) throw new Error('Gemini error ' + r.status);
+  const j = await r.json();
+  const txt = j.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+  return JSON.parse(txt.replace(/^```json|```$/g, '').trim());
+}
+
+async function claude(prompt) {
+  const c = cfg();
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': c.claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: c.claudeModel, max_tokens: 1500, messages: [{ role: 'user', content: prompt + '\n\nReply with the JSON object only.' }] })
+  });
+  if (r.status === 401) throw new Error('Claude rejected the key. Check it in Settings.');
+  if (r.status === 429 || r.status === 529) throw new Error('Claude is busy. It will retry when you open the app.');
+  if (!r.ok) throw new Error('Claude error ' + r.status);
+  const j = await r.json();
+  const txt = (j.content || []).map(p => p.text || '').join('');
+  return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+}
+
+const step = (item, s) => { item.step = s; if (shown === item.id) setSheet(item); render(); };
+const queue = []; let running = false;
+const enqueue = it => { if (!queue.includes(it.id)) queue.push(it.id); if (!running) runQueue(); };
+async function runQueue() {
+  running = true;
+  while (queue.length) { const it = items.find(i => i.id === queue.shift()); if (it) await process(it); }
+  running = false;
+}
+
+async function process(item) {
+  const c = cfg();
+  if (!c.claudeKey && !c.key) { item.status = 'saved'; item.error = 'Add your Claude key in Settings, then it files itself.'; await save(item); setSheet(item); return render(); }
+  item.status = 'processing'; item.error = ''; await save(item);
+  try {
+    if (item.url && !item.title) { step(item, 'Reading the page'); await extract(item); await save(item); }
+    if (!item.transcript && c.key && (item.localFile || /instagram\.com|youtu/.test(item.url || ''))) {
+      step(item, 'Getting the audio');
+      const media = await mediaPart(item);
+      if (media) {
+        step(item, 'Transcribing');
+        const t = await gemini([media, { text: 'Transcribe the speech in this media verbatim with no timestamps. Return JSON: {"transcript": "..."}. Use an empty string if there is no speech.' }]);
+        item.transcript = t.transcript || '';
+      }
+    } else if (!item.transcript && !c.key && (item.localFile || /instagram\.com|youtu/.test(item.url || ''))) {
+      item.transcriptNote = 'Add a free Gemini key in Settings to get video transcripts.';
+    }
+    step(item, 'Summarising');
+    const src =[`URL: ${item.url || 'none'}`, item.title && `Title: ${item.title}`, item.description && `Caption or description: ${item.description}`, item.userNote && `My note: ${item.userNote}`, item.transcript && `Transcript:\n${item.transcript.slice(0, 30000)}`, item.text && `Article text:\n${item.text}`].filter(Boolean).join('\n\n');
+    const prompt = `You file saved content for the media lead of a yoga ashram. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
+Return JSON with these keys:
+- title: a clean title, max 10 words.
+- summary: 2 to 3 plain sentences on what this is.
+- idea: the single core idea or technique worth remembering, one sentence.
+- about: a short topic label, max 8 words.
+- category: exactly one of ${JSON.stringify(c.cats)}.
+- tags: 3 to 6 lowercase tags.
+- takeaways: up to 5 short, actionable points.
+Use simple English and UK spelling. Do not use em dashes. Do not invent facts that are not in the material. If the material is thin, say so in the summary.
+
+${src}`;
+    const a = c.claudeKey ? await claude(prompt) : await gemini([{ text: prompt }]);
+    Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, tags: a.tags || [], takeaways: a.takeaways || [] });
+    if (!item.catLocked) item.category = c.cats.includes(a.category) ? a.category : 'Other';
+    item.status = 'done'; item.step = '';
+  } catch (e) { item.status = 'error'; item.error = e.message; }
+  await save(item); if (shown === item.id) setSheet(item); render();
+}
+
+async function addItem({ url, note = '', file }) {
+  const existing = url && items.find(i => i.url === url);
+  if (existing) { toast('Already saved'); open = existing.id; render(); return existing; }
+  const item = { id: crypto.randomUUID(), url, userNote: note, savedAt: Date.now(), status: 'saved', category: 'Unsorted', tags: [], used: false, pinned: false, title: file ? 'Shared video' : '', localFile: file?.name, localMime: file?.mime };
+  items.unshift(item); await save(item); render(); enqueue(item); return item;
+}
+
+// ================= share intake (the Pocket-style flow) =================
+let shown = null;
+window.onShare = async () => {
+  if (!A) return;
+  const raw = A.getShare(); if (!raw) return;
+  const s = JSON.parse(raw);
+  const url = findUrl(s.text, s.subject);
+  const note = url ? '' : [s.subject, s.text].filter(Boolean).join('\n');
+  if (!url && !s.file && !note) return;
+  const item = await addItem({ url, note, file: s.file ? { name: s.file, mime: s.mime } : null });
+  shown = item.id; setSheet(item); $('shNote').value = ''; $('sheet').classList.add('on');
+};
+function setSheet(item) {
+  $('shTitle').textContent = item.status === 'done' ? 'Filed' : 'Saved';
+  $('shUrl').textContent = item.aiTitle || item.title || item.url || '';
+  const st = { saved: 'Link saved', processing: 'Working', done: 'Ready', error: 'Needs a retry' }[item.status];
+  $('shState').textContent = st; $('shState').className = 'tag ' + (item.status === 'done' ? 'got' : item.status === 'error' ? 'err' : 'again');
+  $('shDot').className = 'dot ' + (item.status === 'done' ? 'ok' : item.status === 'error' || (item.status === 'saved' && item.error) ? 'bad' : 'pulse');
+  $('shStep').textContent = item.status === 'done' ? `Filed under ${item.category}` : item.error || (item.step || 'Starting') + '...';
+  $('shCats').innerHTML = cfg().cats.map(c => `<button type="button" aria-pressed="${c === item.category}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+}
+$('shCats').onclick = async e => { const c = e.target.dataset.c; const it = items.find(i => i.id === shown); if (!c || !it) return; it.category = c; it.catLocked = true; await save(it); setSheet(it); render(); };
+$('shNote').onchange = async () => { const it = items.find(i => i.id === shown); if (it) { it.userNote = $('shNote').value.trim(); await save(it); render(); } };
+const closeSheet = async () => { await $('shNote').onchange(); $('sheet').classList.remove('on'); shown = null; };
+$('shDone').onclick = async () => { await closeSheet(); A ? A.back() : 0; };
+$('shOpen').onclick = closeSheet;
+
+// ================= library UI =================
+let filter = 'all', open = null;
+const unsorted = 'Unsorted';
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const cats = [...new Set([...cfg().cats, ...items.map(i => i.category)])].filter(c => items.some(i => i.category === c));
+  const f = [['all', 'All'], ['todo', 'To use'], ['pinned', 'Pinned'], 'sep', ...cats.map(c => ['c:' + c, c])];
+  $('filters').innerHTML = f.map(x => x === 'sep' ? '<span class="sep"></span>' : `<button data-f="${esc(x[0])}" aria-pressed="${filter === x[0]}">${esc(x[1])}</button>`).join('');
+  const used = items.filter(i => i.used).length;
+  $('num').textContent = `${used} of ${items.length} used`;
+  $('left').textContent = items.length ? `${items.length - used} to use` : '';
+  $('fill').style.width = items.length ? (used / items.length * 100) + '%' : '0';
+  let rows = items.filter(i => (filter === 'all' || (filter === 'todo' && !i.used) || (filter === 'pinned' && i.pinned) || filter === 'c:' + i.category) &&
+    (!q || JSON.stringify([i.aiTitle, i.title, i.summary, i.idea, i.about, i.transcript, i.tags, i.userNote, i.description, i.takeaways]).toLowerCase().includes(q)));
+  rows.sort((a, b) => (b.pinned - a.pinned) || b.savedAt - a.savedAt);
+  if (!items.length) { $('groups').innerHTML = emptyHtml(); return; }
+  if (!rows.length) { $('groups').innerHTML = '<p class="lede">Nothing matches that.</p>'; return; }
+  const by = {}; rows.forEach(i => (by[i.category || unsorted] ||= []).push(i));
+  const order = [...cfg().cats, unsorted].filter(c => by[c]); Object.keys(by).forEach(c => !order.includes(c) && order.push(c));
+  $('groups').innerHTML = order.map(c => `<section><h2>${esc(c)}</h2><ul>${by[c].map(row).join('')}</ul></section>`).join('');
+}
+const emptyHtml = () => `<div class="plain empty"><h2>Your library is empty</h2>
+  <ol><li>Open Instagram and tap Share on a reel or post.</li><li>Choose Claude Save from the share list.</li><li>Pick a category if you want, then tap Back to Instagram.</li></ol>
+  <p class="note">First, open Settings and paste your Claude key. Articles work the same way from Chrome.</p></div>`;
+function row(i) {
+  const title = i.aiTitle || i.title || i.url || 'Untitled';
+  const stTag = { processing: '<span class="tag again pulse">Working</span>', error: '<span class="tag err">Retry</span>', saved: '<span class="tag again">Link only</span>' }[i.status] || '';
+  const k = i.takeaways?.length ? `<div><h3>Takeaways</h3><ul class="k">${i.takeaways.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+  const sec = (h, v) => v ? `<div><h3>${h}</h3><p>${esc(v)}</p></div>` : '';
+  return `<li class="${i.used ? 'used' : ''} ${open === i.id ? 'open' : ''}" data-id="${i.id}">
+    <div class="row">
+      <input type="checkbox" data-a="used" ${i.used ? 'checked' : ''} aria-label="Used">
+      <div class="txt" data-a="toggle">
+        <span class="t">${esc(title)}</span>
+        <span class="d">${esc(i.idea || i.description || i.error || '')}</span>
+        <div class="tags">${i.pinned ? '<span class="tag pin">Pinned</span>' : ''}<span class="tag">${esc(i.platform || 'Link')}</span>${(i.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join('')}${stTag}</div>
+      </div>
+      ${i.image ? `<img class="thumb" src="${esc(i.image)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''}
+    </div>
+    <div class="detail">
+      ${sec('Summary', i.summary)}${sec('The idea', i.idea)}${k}${sec('My note', i.userNote)}
+      ${i.transcript ? `<details><summary>Transcript</summary><p>${esc(i.transcript)}</p></details>` : ''}
+      ${i.transcriptNote ? `<p class="note">${esc(i.transcriptNote)}</p>` : ''}
+      ${i.error ? `<p class="note" style="color:var(--err)">${esc(i.error)}</p>` : ''}
+      <div><h3>Category</h3><div class="cats">${cfg().cats.map(c => `<button data-a="cat" data-c="${esc(c)}" aria-pressed="${c === i.category}">${esc(c)}</button>`).join('')}</div></div>
+      <div class="actions">
+        <button class="btn primary" data-a="brief">Copy for Claude</button>
+        <button class="btn" data-a="share">Share summary</button>
+        ${i.url ? '<button class="btn" data-a="open">Open original</button>' : ''}
+        <button class="btn" data-a="pin">${i.pinned ? 'Unpin' : 'Pin'}</button>
+        ${i.status !== 'processing' ? `<button class="btn" data-a="retry">${i.status === 'done' ? 'Re-run' : 'Process'}</button>` : ''}
+        <button class="btn danger quiet" data-a="del">Delete</button>
+      </div>
+    </div></li>`;
+}
+
+const briefOf = i => [
+  `I saved this ${i.platform || 'link'} and want to use it for my work.`, i.url && `Link: ${i.url}`,
+  `Topic: ${i.about || i.aiTitle || i.title}`, i.idea && `Core idea: ${i.idea}`, i.summary && `Summary: ${i.summary}`,
+  i.takeaways?.length && `Takeaways:\n${i.takeaways.map(t => '- ' + t).join('\n')}`, i.userNote && `My note: ${i.userNote}`,
+  i.transcript && `Transcript:\n${i.transcript}`, '\nHelp me turn this into: '
+].filter(Boolean).join('\n');
+const textOf = i => `${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || ''}\n\nIdea: ${i.idea || ''}\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}`;
+
+$('groups').addEventListener('click', async e => {
+  const li = e.target.closest('li'); if (!li) return;
+  const id = li.dataset.id, it = items.find(x => x.id === id), a = e.target.closest('[data-a]')?.dataset.a;
+  if (!a) return;
+  if (a === 'toggle') { open = open === id ? null : id; return render(); }
+  if (a === 'used') { it.used = e.target.checked; await save(it); return render(); }
+  if (a === 'cat') { it.category = e.target.dataset.c; it.catLocked = true; await save(it); return render(); }
+  if (a === 'pin') { it.pinned = !it.pinned; await save(it); return render(); }
+  if (a === 'brief') return copy(briefOf(it));
+  if (a === 'share') return shareOut(textOf(it));
+  if (a === 'open') return A ? A.openUrl(it.url) : window.open(it.url);
+  if (a === 'retry') { it.title = it.title === 'Shared video' ? it.title : ''; it.transcriptNote = ''; return enqueue(it); }
+  if (a === 'del' && confirm('Delete this item?')) { await remove(id); items = items.filter(x => x.id !== id); render(); }
+});
+$('filters').onclick = e => { const f = e.target.dataset.f; if (f) { filter = f; render(); } };
+$('q').oninput = render;
+$('bAdd').onclick = () => $('dAdd').showModal();
+$('fAdd').onsubmit = e => { if (e.submitter?.value !== 'go') return; const url = findUrl($('aUrl').value), note = $('aNote').value.trim(); if (url || note) addItem({ url, note }); $('aUrl').value = $('aNote').value = ''; };
+
+const toMarkdown = () => {
+  const by = {}; items.forEach(i => (by[i.category] ||= []).push(i));
+  return '# Claude Save library\n\n' + Object.entries(by).map(([c, l]) => `## ${c}\n\n` + l.map(i => `### ${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || ''}\n\n**Idea:** ${i.idea || ''}\n\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}\n`).join('\n')).join('\n');
+};
+$('bExport').onclick = () => items.length ? shareOut(toMarkdown()) : toast('Nothing to export yet');
+$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sTheme').value = c.theme; $('sCats').value = c.cats.join('\n'); $('sRestore').value = ''; $('dSet').showModal(); };
+$('sBackup').onclick = () => shareOut('CLAUDESAVE-BACKUP\n' + JSON.stringify(items));
+$('fSet').onsubmit = async e => {
+  if (e.submitter?.value !== 'go') return;
+  const cats = $('sCats').value.split('\n').map(s => s.trim()).filter(Boolean);
+  saveCfg({ claudeKey: $('sClaude').value.trim(), claudeModel: $('sClaudeModel').value.trim() || 'claude-haiku-5-5', key: $('sKey').value.trim(), model: $('sModel').value.trim() || 'gemini-2.5-flash', theme: $('sTheme').value, cats: cats.length ? cats : DEFAULT_CATS });
+  applyTheme();
+  const r = $('sRestore').value.trim().replace(/^CLAUDESAVE-BACKUP\s*/, '');
+  if (r) { try { const arr = JSON.parse(r); for (const it of arr) await save(it); await load(); toast(`Restored ${arr.length} items`); } catch { toast('That backup text did not read'); } }
+  render(); items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue);
+};
+
+// ================= start =================
+applyTheme();
+(async () => {
+  await load(); items.forEach(i => { if (i.status === 'processing') i.status = 'saved'; });
+  render(); await window.onShare();
+  if (cfg().claudeKey || cfg().key) items.filter(i => i.status === 'saved').forEach(enqueue);
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { load().then(render); window.onShare(); } });
+</script>
+</body>
+</html>
