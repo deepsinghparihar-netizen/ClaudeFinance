@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Claude Save</title>
+<style>
+:root{--bg:#14110f;--card:#1f1b18;--line:#322c27;--text:#f3ece6;--mute:#a79b91;--acc:#d97757;--ok:#7fb685;--err:#e0685a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;padding-bottom:90px}
+header{position:sticky;top:0;background:var(--bg);padding:14px 16px 8px;z-index:5;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+button.p{background:var(--acc);border-color:var(--acc);color:#1a1210;font-weight:600}
+button.g{background:none;border:none;color:var(--mute);padding:4px 8px}
+input,textarea{width:100%;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chip{white-space:nowrap;border-radius:999px;padding:5px 12px;font-size:14px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#1a1210}
+main{padding:12px 16px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.item h2{font-size:17px;margin:0 0 4px}
+.meta{color:var(--mute);font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{background:#2a241f;border-radius:6px;padding:1px 7px;font-size:12px;color:var(--mute)}
+.cat{color:var(--acc);font-weight:600}
+.st{font-size:12px}.st.processing{color:var(--acc)}.st.done{color:var(--ok)}.st.error,.st.saved{color:var(--err)}
+.body{margin-top:10px;display:none}.item.open .body{display:block}
+.body h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
+.body p,.body ul{margin:0}.body ul{padding-left:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 6px 18px #0008}
+.empty{color:var(--mute);text-align:center;margin:60px 20px}
+dialog{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:16px;width:min(92vw,460px)}
+dialog::backdrop{background:#000a}
+label{display:block;font-size:13px;color:var(--mute);margin-top:12px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 16px;border-radius:10px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Claude Save</h1><div><button class="g" id="btnExport">Export</button><button class="g" id="btnSettings">Settings</button></div></div>
+  <input id="q" type="search" placeholder="Search everything you saved">
+  <div class="chips" id="chips"></div>
+</header>
+<main id="list"></main>
+<button class="p fab" id="btnAdd" aria-label="Add">+</button>
+
+<dialog id="dAdd"><form method="dialog" id="fAdd">
+  <b>Save something</b>
+  <label>Link</label><input id="aUrl" placeholder="Paste an Instagram or article link">
+  <label>Your note (optional)</label><textarea id="aNote" rows="2" placeholder="Why you saved it, e.g. use for Shivaratri reel"></textarea>
+  <div class="row"><button class="p" value="go">Save</button><button value="x">Cancel</button></div>
+</form></dialog>
+
+<dialog id="dSet"><form method="dialog" id="fSet">
+  <b>Settings</b>
+  <label>Backend URL (your Cloudflare Worker)</label><input id="sApi" placeholder="https://claude-save-api.yourname.workers.dev">
+  <label>App token</label><input id="sTok" type="password">
+  <p style="color:var(--mute);font-size:13px">Without a backend the app still saves links. Add one to get transcripts, summaries and categories.</p>
+  <div class="row"><button class="p" value="go">Save</button><button value="x">Cancel</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- storage (IndexedDB) ----------
+const DB = new Promise((res, rej) => {
+  const r = indexedDB.open('claude-save', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const tx = async (mode, fn) => { const db = await DB; return new Promise((res, rej) => { const t = db.transaction('items', mode); const out = fn(t.objectStore('items')); t.oncomplete = () => res(out.result); t.onerror = () => rej(t.error); }); };
+const getAll = () => tx('readonly', s => s.getAll());
+const put = it => tx('readwrite', s => s.put(it));
+const del = id => tx('readwrite', s => s.delete(id));
+
+const cfg = () => JSON.parse(localStorage.getItem('cfg') || '{}');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toast = m => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2500); };
+
+// ---------- pipeline ----------
+const findUrl = (...parts) => (parts.join(' ').match(/https?:\/\/[^\s]+/) || [])[0] || '';
+
+async function api(path, opts = {}) {
+  const { api: base, token } = cfg();
+  if (!base) throw new Error('no-backend');
+  const r = await fetch(base.replace(/\/$/, '') + path, { ...opts, headers: { 'X-App-Token': token || '', ...(opts.headers || {}) } });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+
+async function process(item, file) {
+  if (!cfg().api) { item.status = 'saved'; item.error = 'Add a backend in Settings to summarise.'; await put(item); return render(); }
+  item.status = 'processing'; item.error = ''; await put(item); render();
+  try {
+    if (item.url && !item.title) {
+      const x = await api('/extract?url=' + encodeURIComponent(item.url));
+      Object.assign(item, { platform: x.platform, title: x.title, description: x.description, image: x.image, text: x.text, videoUrl: x.videoUrl });
+      await put(item);
+    }
+    if (file) {
+      const t = await api('/transcribe-file', { method: 'POST', body: file, headers: { 'X-File-Name': encodeURIComponent(file.name || 'video.mp4') } });
+      item.transcript = t.transcript;
+    } else if (item.videoUrl && !item.transcript) {
+      try { item.transcript = (await api('/transcribe-url?media=' + encodeURIComponent(item.videoUrl))).transcript; }
+      catch (e) { item.transcriptNote = 'Could not fetch the video. Share the video file itself to get a transcript.'; }
+    }
+    const a = await api('/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+    Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, category: a.category, tags: a.tags, takeaways: a.takeaways, status: 'done' });
+  } catch (e) { item.status = 'error'; item.error = e.message; }
+  await put(item); render();
+}
+
+async function addItem({ url, title = '', note = '' }, file) {
+  const item = { id: crypto.randomUUID(), url, title: file ? (file.name || 'Shared video') : '', note, userNote: note, savedAt: Date.now(), status: 'saved', category: 'Unsorted', tags: [] };
+  await put(item); render(); toast('Saved');
+  process(item, file);
+}
+
+// ---------- share target intake ----------
+async function intake() {
+  if (!location.search.includes('shared=1')) return;
+  history.replaceState(null, '', location.pathname);
+  const c = await caches.open('shared');
+  const pRes = await c.match('/shared-payload'); if (!pRes) return;
+  const p = await pRes.json();
+  const url = findUrl(p.url, p.text, p.title);
+  let file = null;
+  const fRes = await c.match('/shared-file');
+  if (fRes) { const b = await fRes.blob(); file = new File([b], decodeURIComponent(fRes.headers.get('X-Name') || 'video.mp4'), { type: b.type }); }
+  await c.delete('/shared-payload'); await c.delete('/shared-file');
+  const note = url ? '' : [p.title, p.text].filter(Boolean).join('\n');
+  await addItem({ url, note }, file);
+}
+
+// ---------- UI ----------
+let filter = 'All', open = null;
+async function render() {
+  const items = (await getAll()).sort((a, b) => b.savedAt - a.savedAt);
+  const cats = ['All', ...new Set(items.map(i => i.category || 'Unsorted'))];
+  $('chips').innerHTML = cats.map(c => `<button class="chip ${c === filter ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  const q = $('q').value.toLowerCase();
+  const rows = items.filter(i => (filter === 'All' || i.category === filter) && (!q || JSON.stringify(i).toLowerCase().includes(q)));
+  $('list').innerHTML = rows.length ? rows.map(card).join('') : '<div class="empty">Nothing here yet.<br>Open Instagram, tap Share, choose Claude Save.</div>';
+}
+const label = { processing: 'Working on it', done: 'Ready', error: 'Failed', saved: 'Link saved' };
+function card(i) {
+  const title = i.aiTitle || i.title || i.url || 'Untitled';
+  const list = a => a && a.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  return `<div class="item ${open === i.id ? 'open' : ''}" data-id="${i.id}">
+    <h2>${esc(title)}</h2>
+    <div class="meta"><span class="cat">${esc(i.category || 'Unsorted')}</span><span>${esc(i.platform || '')}</span><span>${new Date(i.savedAt).toLocaleDateString('en-GB')}</span><span class="st ${i.status}">${label[i.status]}</span></div>
+    ${i.about ? `<div class="meta" style="margin-top:4px">${esc(i.about)}</div>` : ''}
+    <div class="body">
+      ${i.summary ? `<h3>Summary</h3><p>${esc(i.summary)}</p>` : ''}
+      ${i.idea ? `<h3>The idea</h3><p>${esc(i.idea)}</p>` : ''}
+      ${i.takeaways?.length ? `<h3>Takeaways</h3>${list(i.takeaways)}` : ''}
+      ${i.userNote ? `<h3>My note</h3><p>${esc(i.userNote)}</p>` : ''}
+      ${i.transcript ? `<h3>Transcript</h3><p>${esc(i.transcript)}</p>` : ''}
+      ${i.transcriptNote ? `<p class="meta">${esc(i.transcriptNote)}</p>` : ''}
+      ${i.description && !i.summary ? `<h3>Caption</h3><p>${esc(i.description)}</p>` : ''}
+      ${i.error ? `<p class="st error">${esc(i.error)}</p>` : ''}
+      <div class="meta" style="margin-top:8px">${(i.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
+      <div class="row">
+        ${i.url ? `<button data-a="open">Open original</button>` : ''}
+        ${i.transcript ? `<button data-a="copyT">Copy transcript</button>` : ''}
+        ${i.status !== 'processing' ? `<button data-a="retry">${i.status === 'done' ? 'Re-run' : 'Process'}</button>` : ''}
+        <button data-a="del" class="g">Delete</button>
+      </div>
+    </div></div>`;
+}
+
+$('list').addEventListener('click', async e => {
+  const el = e.target.closest('.item'); if (!el) return;
+  const id = el.dataset.id, a = e.target.dataset.a;
+  const it = (await getAll()).find(x => x.id === id);
+  if (!a) { open = open === id ? null : id; return render(); }
+  if (a === 'open') window.open(it.url, '_blank');
+  if (a === 'copyT') { await navigator.clipboard.writeText(it.transcript); toast('Copied'); }
+  if (a === 'retry') { it.title = ''; it.transcript = ''; process(it); }
+  if (a === 'del' && confirm('Delete this item?')) { await del(id); render(); }
+});
+$('chips').addEventListener('click', e => { if (e.target.dataset.c) { filter = e.target.dataset.c; render(); } });
+$('q').addEventListener('input', render);
+$('btnAdd').onclick = () => $('dAdd').showModal();
+$('btnSettings').onclick = () => { const c = cfg(); $('sApi').value = c.api || ''; $('sTok').value = c.token || ''; $('dSet').showModal(); };
+$('fAdd').addEventListener('submit', e => { if (e.submitter?.value !== 'go') return; const url = findUrl($('aUrl').value) || ''; const note = $('aNote').value; if (url || note) addItem({ url, note }); $('aUrl').value = $('aNote').value = ''; });
+$('fSet').addEventListener('submit', e => { if (e.submitter?.value === 'go') localStorage.setItem('cfg', JSON.stringify({ api: $('sApi').value.trim(), token: $('sTok').value.trim() })); });
+$('btnExport').onclick = async () => {
+  const blob = new Blob([JSON.stringify(await getAll(), null, 2)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'claude-save-export.json' }); a.click();
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+render().then(intake);
+</script>
+</body>
+</html>
