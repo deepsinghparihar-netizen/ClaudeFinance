@@ -31,7 +31,7 @@ body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--sans);font-
 button{font:inherit;color:var(--t1);cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
 p{margin:0}
-.wrap{max-width:640px;margin:0 auto;padding-bottom:150px}
+.wrap{max-width:640px;margin:0 auto;padding-bottom:calc(var(--ch,84px) + 40px)}
 
 /* top bar */
 .topbar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 24px}
@@ -54,18 +54,40 @@ p{margin:0}
 .herosub{color:var(--t2);font-size:14px;margin-top:10px;font-feature-settings:"tnum"}
 
 /* chips: thin, outlined, no fill until chosen */
-.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 16px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 16px}.chips::-webkit-scrollbar{display:none}
+#filters{padding-right:40px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
 .chips.center{justify-content:center}
-.chip{flex:none;height:36px;padding:0 14px;border-radius:12px;border:1px solid var(--chip);background:transparent;color:var(--t2);font-size:14px;font-weight:420;white-space:nowrap;display:inline-flex;align-items:center}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:12px;border:1px solid var(--chip);background:transparent;color:var(--t2);font-size:14px;font-weight:420;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;transition:transform .12s,background .14s}
+.chip:active,.pill:active{transform:scale(.96)}
+.chip .n{color:var(--t3);font-size:12.5px;font-feature-settings:"tnum"}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
 .chip[aria-pressed="true"],.chip[aria-current="true"]{background:var(--elev);border-color:var(--line-on);color:var(--t1)}
-.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 10px;display:flex;flex-direction:column;gap:10px}
-.search{margin:0 16px;height:46px;border-radius:12px;border:1px solid var(--chip);background:var(--box);color:var(--t1);font:inherit;font-size:16px;caret-color:var(--clay);padding:0 14px 0 40px;width:calc(100% - 32px);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238F8D86' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center;background-size:20px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid transparent;transition:border-color .2s}
+.bar.stuck{border-bottom-color:var(--line)}
+#libtools{display:flex;flex-direction:column;gap:12px}
+.bar.nolib #libtools{display:none}
+.searchwrap{position:relative;margin:0 16px}
+.searchwrap .ibtn{position:absolute;right:2px;top:1px;display:none}
+.searchwrap.has .ibtn{display:grid}
+.searchwrap .ibtn svg{width:18px;height:18px;stroke:var(--hint)}
+.search{display:block;margin:0;height:46px;border-radius:12px;border:1px solid var(--chip);background:var(--box);color:var(--t1);font:inherit;font-size:16px;caret-color:var(--clay);padding:0 44px 0 40px;width:100%;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238F8D86' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center;background-size:20px}
+.search::-webkit-search-cancel-button{display:none}
+.search:focus{border-color:var(--focus);outline:0}
 .search::placeholder,.in::placeholder,.composer textarea::placeholder{color:var(--hint)}
 
 /* sections and cards */
 main{display:flex;flex-direction:column;gap:6px;padding:0 16px}
 .label{color:var(--t2);font-size:14px;margin:18px 4px 8px;display:flex;gap:8px;align-items:baseline}
-.label .n{color:var(--t3);font-size:13px}
+.label{align-items:center}.label .n{color:var(--t3);font-size:13px}
+.sortrow{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0;color:var(--t3);font-size:13px}
+.sortrow button{border:0;background:none;color:var(--t2);font-size:13.5px;min-height:36px;padding:0 4px;display:inline-flex;align-items:center;gap:4px}
+mark{background:var(--clay-soft);color:var(--clay);border-radius:4px;padding:0 2px}
+main.fresh>*{animation:rise .34s var(--arrive) both}main.fresh>*:nth-child(2){animation-delay:.03s}main.fresh>*:nth-child(3){animation-delay:.06s}main.fresh>*:nth-child(n+4){animation-delay:.09s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.none{display:flex;flex-direction:column;align-items:center;gap:14px;padding:36px 8px;text-align:center;color:var(--t2)}
+.rel{display:flex;flex-direction:column;gap:6px}.rel button{text-align:left;border:1px solid var(--line-on);background:none;border-radius:12px;padding:10px 14px;font-size:14.5px;color:var(--name)}
+.sect{font-size:13px;color:var(--t3);margin-top:10px;padding-top:14px;border-top:1px solid var(--line)}
+.focuschip{align-self:flex-start;margin-top:12px}
 .card{background:var(--card);border-radius:16px;overflow:hidden}
 ul{list-style:none;margin:0;padding:0}
 li{border-top:1px solid var(--line)}li:first-child{border-top:0}
@@ -132,7 +154,7 @@ li.open .detail{grid-template-rows:1fr}
 .sug button:active{background:var(--elev)}
 
 /* message box */
-.composer{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:18px 12px 12px;background:linear-gradient(180deg,rgba(0,0,0,0),var(--bg) 38%)}
+.composer{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:22px 12px 12px;background:linear-gradient(180deg,rgba(0,0,0,0),var(--bg) 22px)}
 .composer .box{max-width:640px;margin:0 auto;background:var(--box);border:1px solid var(--chip);border-radius:28px;display:flex;align-items:flex-end;gap:6px;padding:6px}
 .composer textarea{flex:1;min-width:0;background:none;border:0;color:var(--t1);font:inherit;font-size:17px;caret-color:var(--clay);line-height:1.4;resize:none;padding:10px 4px;max-height:130px;outline:none}
 .rbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--btn);display:grid;place-items:center;padding:0;flex:none}
@@ -145,7 +167,7 @@ li.open .detail{grid-template-rows:1fr}
 .selbar.on{display:flex}
 .selbar b{padding:0 10px;font-weight:500;white-space:nowrap}
 .selbar button{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--chip);background:none;font-size:14px;white-space:nowrap}
-.snack{position:fixed;left:50%;transform:translate(-50%,16px);bottom:96px;background:var(--card);border:1px solid var(--line);color:var(--name);padding:4px 4px 4px 20px;border-radius:16px;font-size:14px;display:flex;align-items:center;gap:6px;z-index:40;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s,transform .28s var(--move)}
+.snack{position:fixed;left:50%;transform:translate(-50%,16px);bottom:calc(var(--ch,84px) + 6px);background:var(--elev);border:1px solid var(--line-on);box-shadow:0 8px 24px rgba(0,0,0,.6);color:var(--name);padding:4px 4px 4px 20px;border-radius:16px;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px;z-index:40;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s,transform .28s var(--move)}
 .snack.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .snack button{background:none;border:0;color:var(--clay);font-weight:500;min-height:40px;padding:0 14px}
 
@@ -180,6 +202,7 @@ select.in{appearance:none}
 .sheet .what{color:var(--t3);font-size:13.5px;overflow-wrap:anywhere}
 .cats{display:flex;gap:8px;flex-wrap:wrap}
 .cats .chip{height:34px}
+.dpad .cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-18px;padding-right:18px}.dpad .cats::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -195,8 +218,8 @@ select.in{appearance:none}
   <div class="hero" id="hero"></div>
   <div class="bar" id="bar">
     <div class="chips center" id="views"></div>
-    <div id="libtools" style="display:flex;flex-direction:column;gap:10px">
-      <input class="search" id="q" type="search" placeholder="Search every word in your saves" aria-label="Search">
+    <div id="libtools">
+      <div class="searchwrap" id="qw"><input class="search" id="q" type="search" placeholder="Search every word in your saves" aria-label="Search"><button class="ibtn" id="qx" aria-label="Clear search"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="chips" id="filters"></div>
     </div>
   </div>
@@ -217,6 +240,7 @@ select.in{appearance:none}
   <p class="what" id="shWhat"></p>
   <label class="f">Why you saved it, if you want to say<textarea class="in" id="shNote" rows="2" placeholder="For example: use for the Shivaratri reel"></textarea></label>
   <div><div class="note" style="margin-bottom:8px">Category</div><div class="cats" id="shCats"></div></div>
+  <div id="shProjW"><div class="note" style="margin-bottom:8px">Project</div><div class="cats" id="shProj"></div></div>
   <div class="pills"><button class="pill clay big" id="shDone">Back to Instagram</button><button class="pill big" id="shOpen">Open library</button></div>
 </div></div>
 
@@ -237,19 +261,24 @@ select.in{appearance:none}
 
 <dialog id="dPick"><div class="dform"><h2 class="serif" id="pkT"></h2><div class="pick" id="pkL"></div><button class="pill big" id="pkX" style="justify-content:center">Cancel</button></div></dialog>
 
-<dialog id="dScript"><div class="dform"><h2 class="serif">Script draft</h2><div class="out" id="scOut">Writing...</div>
+<dialog id="dScript"><div class="dform"><h2 class="serif" id="scT">Draft</h2><div class="out" id="scOut">Writing...</div>
   <div class="pills"><button class="pill clay big" id="scCopy">Copy</button><button class="pill big" id="scMore">Another take</button><button class="pill big" id="scX">Close</button></div></div></dialog>
 
 <dialog id="dSet"><form method="dialog" id="fSet">
   <h2 class="serif">Settings</h2>
+  <div class="sect" style="border:0;margin:0;padding:0">Keys</div>
   <label class="f">Claude API key<input class="in" id="sClaude" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
   <label class="f">Claude model<input class="in" id="sClaudeModel"></label>
   <label class="f">Gemini API key, for video transcripts<input class="in" id="sKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
   <input type="hidden" id="sModel">
   <p class="note">Both keys stay on this phone. Claude writes the summaries, scripts and answers. Gemini only listens to video, because Claude cannot.</p>
+  <div class="pills"><button class="pill" type="button" id="sTestKeys">Test the keys</button><button class="pill" type="button" id="sShow">Show keys</button></div>
+  <p class="note" id="sKeyRes" style="display:none"></p>
+  <div class="sect">You and your phone</div>
   <label class="f">Name in the greeting<input class="in" id="sName" autocomplete="off"></label>
   <div class="line" id="sShare" role="button"><span>Sharing and notifications</span><span class="v" id="sShareV"></span></div>
   <div class="line" id="sTest" role="button"><span>Try the share menu</span><span class="v">Opens Android's Share</span></div>
+  <div class="sect">Library</div>
   <label class="f">Categories, one per line<textarea class="in" id="sCats" rows="7"></textarea></label>
   <label class="f">Restore from a backup, paste the backup text<textarea class="in" id="sRestore" rows="2"></textarea></label>
   <div class="pills"><button class="pill clay big" value="go">Save settings</button><button class="pill big" value="x">Cancel</button><button class="pill big" type="button" id="sBackup">Share backup</button></div>
@@ -267,6 +296,11 @@ const getProjects = () => JSON.parse(localStorage.getItem('projects') || '[]');
 const setProjects = p => localStorage.setItem('projects', JSON.stringify(p));
 const findUrl = (...p) => (p.join(' ').match(/https?:\/\/[^\s]+/) || [])[0] || '';
 const tick = () => { try { A && A.haptic && A.haptic(); } catch (e) {} };
+const TINTS = ['#e3a88f', '#a9c7b4', '#afbbd6', '#d9c08a', '#c9a9c9'];
+const tint = c => { const i = cfg().cats.indexOf(c); return i < 0 ? '#7D7B74' : TINTS[i % TINTS.length]; };
+const dot = c => `<i class="dot" style="background:${tint(c)}"></i>`;
+const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? d + ' days ago' : d < 60 ? Math.floor(d / 7) + ' wk ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }); };
+const hl = (t, q) => { let h = esc(t); for (const w of q) if (w.length > 1) h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'gi'), '<mark>$1</mark>'); return h; };
 const ICON = { check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' };
 // Clawd, from the launcher's own clawd.json: poses are a base frame plus per-frame pixel changes
 let SPR = null, sprRaf = 0; const sprCache = {};
@@ -456,8 +490,12 @@ ${src}`;
     const a = c.claudeKey ? await claude(prompt) : await gemini([{ text: prompt }]);
     Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, tags: a.tags || [], takeaways: a.takeaways || [] });
     if (!item.catLocked) item.category = c.cats.includes(a.category) ? a.category : 'Other';
-    item.status = 'done'; item.step = '';
-  } catch (e) { item.status = 'error'; item.error = e.message; }
+    item.status = 'done'; item.step = ''; item.tries = 0;
+  } catch (e) {
+    const soft = /busy|limit reached|Failed to fetch|NetworkError|timed out/i.test(e.message);
+    if (soft && (item.tries || 0) < 2) { item.tries = (item.tries || 0) + 1; item.status = 'saved'; item.error = (navigator.onLine === false ? 'No connection.' : e.message) + ' It will try again by itself.'; const id = item.id; setTimeout(() => { const x = items.find(i => i.id === id); if (x && x.status === 'saved') enqueue(x); }, 25000); }
+    else { item.status = 'error'; item.error = e.message; }
+  }
   await save(item); if (shown === item.id) setSheet(item); render();
 }
 async function addItem({ url, note = '', file }) {
@@ -485,9 +523,12 @@ function setSheet(item) {
   $('shState').className = 'state ' + (done ? 'ok' : bad ? 'bad' : '');
   $('shState').textContent = done ? `Under ${item.category}` : item.error || (item.step || 'Starting') + '...';
   $('shWhat').textContent = item.aiTitle || item.title || item.url || '';
-  $('shCats').innerHTML = cfg().cats.map(c => `<button type="button" class="chip" aria-pressed="${c === item.category}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('shCats').innerHTML = cfg().cats.map(c => `<button type="button" class="chip" aria-pressed="${c === item.category}" data-c="${esc(c)}">${dot(c)}${esc(c)}</button>`).join('');
+  const ps = getProjects(); $('shProjW').style.display = ps.length ? '' : 'none';
+  $('shProj').innerHTML = ps.map(p => `<button type="button" class="chip" aria-pressed="${p === item.project}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
 }
-$('shCats').onclick = async e => { const c = e.target.dataset.c; const it = items.find(i => i.id === shown); if (!c || !it) return; it.category = c; it.catLocked = true; await save(it); setSheet(it); render(); tick(); };
+$('shProj').onclick = async e => { const b = e.target.closest('[data-p]'); const it = items.find(i => i.id === shown); if (!b || !it) return; it.project = it.project === b.dataset.p ? '' : b.dataset.p; await save(it); setSheet(it); render(); tick(); };
+$('shCats').onclick = async e => { const c = e.target.closest('[data-c]')?.dataset.c; const it = items.find(i => i.id === shown); if (!c || !it) return; it.category = c; it.catLocked = true; await save(it); setSheet(it); render(); tick(); };
 $('shNote').onchange = async () => { const it = items.find(i => i.id === shown); if (it) { it.userNote = $('shNote').value.trim(); await save(it); render(); } };
 const closeSheet = async () => { await $('shNote').onchange(); $('sheet').classList.remove('on'); shown = null; };
 $('shDone').onclick = async () => { await closeSheet(); A && A.back(); };
@@ -495,16 +536,19 @@ $('shOpen').onclick = closeSheet;
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 
 // ================= views =================
-let view = 'lib', filter = 'all', open = null; const selected = new Set(); const projOpen = new Set();
+let view = 'lib', filter = 'all', open = null, lastKey = '', sortBy = localStorage.getItem('sort') || 'new';
+const SORTS = { new: 'Newest first', old: 'Oldest first', todo: 'Unused first', az: 'A to Z' };
+const syncH = () => document.documentElement.style.setProperty('--ch', (selected.size ? 70 : $('composer').offsetHeight) + 'px'); const selected = new Set(); const projOpen = new Set();
 const VIEWS = [['lib', 'Library'], ['ask', 'Ask'], ['proj', 'Projects']];
 function render() {
   $('views').innerHTML = VIEWS.map(([v, t]) => `<button class="chip" data-v="${v}" aria-current="${view === v}">${t}</button>`).join('');
-  $('libtools').style.display = view === 'lib' ? '' : 'none';
+  $('bar').classList.toggle('nolib', view !== 'lib'); $('qw').classList.toggle('has', !!$('q').value);
   $('selbar').classList.toggle('on', selected.size > 0); $('composer').style.display = selected.size ? 'none' : ''; $('selN').textContent = selected.size + ' selected';
   $('title').textContent = { lib: 'Claude Save', ask: 'Ask your saves', proj: 'Projects' }[view];
   renderHero();
   ({ lib: renderLib, ask: renderAsk, proj: renderProj })[view]();
-  mountSprites();
+  const key = view + '|' + filter + '|' + sortBy; if (key !== lastKey) { lastKey = key; const m = $('main'); m.classList.remove('fresh'); void m.offsetWidth; m.classList.add('fresh'); clearTimeout(m._f); m._f = setTimeout(() => m.classList.remove('fresh'), 700); }
+  mountSprites(); syncH();
 }
 const renderSoft = () => { if (view === 'lib' || view === 'proj') render(); };
 function greet() {
@@ -550,22 +594,32 @@ function renderLib() {
   const q = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const present = [...new Set(items.map(i => i.category))];
   const cats = [...cfg().cats, ...present].filter((c, i, a) => a.indexOf(c) === i && present.includes(c));
-  const f = [['all', 'All'], ['todo', 'To use'], ['pinned', 'Pinned'], ...cats.map(c => ['c:' + c, c])];
-  if (filter.startsWith('t:')) f.splice(3, 0, [filter, '#' + filter.slice(2) + '  x']);
-  $('filters').innerHTML = f.map(x => `<button class="chip" data-f="${esc(x[0])}" aria-pressed="${filter === x[0]}">${esc(x[1])}</button>`).join('');
+  const wk = Date.now() - 7 * 864e5, cnt = fn => items.filter(fn).length;
+  const f = [['all', 'All'], ['todo', 'To use', cnt(i => !i.used)], ['week', 'This week', cnt(i => i.savedAt > wk)], ['pinned', 'Pinned', cnt(i => i.pinned)], ...cats.map(c => ['c:' + c, c, cnt(i => i.category === c), dot(c)]), ['used', 'Used', cnt(i => i.used)]].filter(x => x[2] !== 0 || filter === x[0]);
+  if (filter.startsWith('t:')) f.splice(1, 0, [filter, '#' + filter.slice(2) + '  x']);
+  const fh = f.map(x => `<button class="chip" data-f="${esc(x[0])}" aria-pressed="${filter === x[0]}">${x[3] || ''}${esc(x[1])}${x[2] ? `<span class="n">${x[2]}</span>` : ''}</button>`).join('');
+  if ($('filters')._h !== fh) { $('filters')._h = fh; $('filters').innerHTML = fh; $('filters').querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   const hay = i => JSON.stringify([i.aiTitle, i.title, i.summary, i.idea, i.about, i.transcript, i.tags, i.userNote, i.description, i.takeaways, i.project]).toLowerCase();
-  const rows = items.filter(i => (filter === 'all' || (filter === 'todo' && !i.used) || (filter === 'pinned' && i.pinned) || filter === 'c:' + i.category || (filter.startsWith('t:') && (i.tags || []).includes(filter.slice(2)))) && q.every(w => hay(i).includes(w)))
-    .sort((a, b) => (b.pinned - a.pinned) || b.savedAt - a.savedAt);
+  const rows = items.filter(i => (filter === 'all' || (filter === 'todo' && !i.used) || (filter === 'used' && i.used) || (filter === 'week' && i.savedAt > wk) || (filter === 'pinned' && i.pinned) || filter === 'c:' + i.category || (filter.startsWith('t:') && (i.tags || []).includes(filter.slice(2)))) && q.every(w => hay(i).includes(w)))
+    .sort((a, b) => (b.pinned - a.pinned) || (sortBy === 'old' ? a.savedAt - b.savedAt : sortBy === 'todo' ? (a.used - b.used) || b.savedAt - a.savedAt : sortBy === 'az' ? (a.aiTitle || a.title || '').localeCompare(b.aiTitle || b.title || '') : b.savedAt - a.savedAt));
+  curQ = q;
   const waiting = items.filter(i => (i.status === 'saved' || i.status === 'error') && (cfg().claudeKey || cfg().key));
   let html = waiting.length ? `<div class="banner"><span>${waiting.length} ${waiting.length === 1 ? 'save is' : 'saves are'} waiting to be filed</span><button class="pill clay" id="goRetry">File now</button></div>` : '';
   if (!items.length) { $('main').innerHTML = setupCard(); return; }
   html += resurface();
-  if (!rows.length) html += '<p class="note" style="margin:20px 4px">Nothing matches that.</p>';
+  if (!rows.length) html += `<div class="none">${sprite('LookingAround', 3)}<div>${q.length ? 'Nothing matches "' + esc($('q').value.trim()) + '".' : 'Nothing here yet.'}</div><button class="pill" id="goClear">Show everything</button></div>`;
+  else html += `<div class="sortrow"><span>${rows.length} ${q.length ? (rows.length === 1 ? 'match' : 'matches') : (rows.length === 1 ? 'save' : 'saves')}</span><button id="goSort">${SORTS[sortBy]}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></div>`;
   const by = {}; rows.forEach(i => (by[i.category || 'Unsorted'] ||= []).push(i));
   const order = [...cfg().cats, 'Unsorted'].filter(c => by[c]); Object.keys(by).forEach(c => !order.includes(c) && order.push(c));
-  html += order.map(c => `<div class="label">${esc(c)}<span class="n">${by[c].length}</span></div><div class="card"><ul>${by[c].map(row).join('')}</ul></div>`).join('');
+  html += order.map(c => `<div class="label">${dot(c)}${esc(c)}<span class="n">${by[c].length}</span></div><div class="card"><ul>${by[c].map(row).join('')}</ul></div>`).join('');
   $('main').innerHTML = html;
 }
+let curQ = [];
+function related(i) {
+  const tg = new Set(i.tags || []);
+  return items.filter(x => x.id !== i.id).map(x => [x, (x.tags || []).filter(t => tg.has(t)).length + (i.project && x.project === i.project ? 2 : 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+}
+const relHtml = i => { const r = related(i); return r.length ? `<div class="note" style="margin-bottom:8px">Related saves</div><div class="rel">${r.map(x => `<button data-a="rel" data-rid="${x.id}">${esc(x.aiTitle || x.title || 'Untitled')}</button>`).join('')}</div>` : ''; };
 function row(i) {
   const title = i.aiTitle || i.title || i.url || 'Untitled';
   const proc = i.status === 'processing';
@@ -577,19 +631,20 @@ function row(i) {
     <div class="row">
       <input type="checkbox" class="chk" data-a="used" ${i.used ? 'checked' : ''} aria-label="Used">
       <div class="txt" data-a="toggle">
-        <span class="t">${esc(title)}</span>
-        ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${esc(i.idea || i.description || i.error || '')}</span>`}
-        <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || 'Link')}</span>${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <span class="t">${hl(title, curQ)}</span>
+        ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${hl(i.idea || i.description || i.error || '', curQ)}</span>`}
+        <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
       ${i.image ? `<img class="thumb" src="${esc(i.image)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''}
     </div>
     <div class="detail"><div><div class="dpad">
       ${sec('Summary', i.summary)}${sec('The idea', i.idea)}${k}${sec('Your note', i.userNote)}
-      ${det('Script draft', i.script)}${det('Transcript', i.transcript)}${det('Article text', i.text && i.text.slice(0, 8000))}
+      ${det(i.scriptKind || 'Script draft', i.script)}${det('Transcript', i.transcript)}${det('Article text', i.text && i.text.slice(0, 8000))}
       ${i.transcriptNote ? `<p class="note">${esc(i.transcriptNote)}</p>` : ''}
       ${i.error ? `<p class="note" style="color:var(--red)">${esc(i.error)}</p>` : ''}
-      <div><div class="note" style="margin-bottom:8px">Category</div><div class="cats">${cfg().cats.map(c => `<button class="chip" data-a="cat" data-c="${esc(c)}" aria-pressed="${c === i.category}">${esc(c)}</button>`).join('')}</div></div>
-      <div class="pills"><button class="pill clay" data-a="brief">Copy for Claude</button><button class="pill" data-a="script">Make a script</button></div>
+      <div><div class="note" style="margin-bottom:8px">Category</div><div class="cats">${cfg().cats.map(c => `<button class="chip" data-a="cat" data-c="${esc(c)}" aria-pressed="${c === i.category}">${dot(c)}${esc(c)}</button>`).join('')}</div></div>
+      <div class="relslot">${open === i.id ? relHtml(i) : ''}</div>
+      <div class="pills"><button class="pill clay" data-a="brief">Copy for Claude</button><button class="pill" data-a="script">Make a draft</button><button class="pill" data-a="askit">Ask about this</button></div>
       <div class="pills">
         <button class="pill" data-a="share">Share summary</button>
         ${i.url ? '<button class="pill" data-a="open">Open original</button>' : ''}
@@ -606,17 +661,24 @@ const textOf = i => `${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || '
 const groupBrief = (name, l) => `I am working on: ${name}. Here are ${l.length} saves I want to draw from.\n\n` + l.map((i, n) => `--- Save ${n + 1}: ${i.aiTitle || i.title}\n${i.url || ''}\nIdea: ${i.idea || ''}\nSummary: ${i.summary || ''}\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}${i.userNote ? '\nMy note: ' + i.userNote : ''}`).join('\n\n') + '\n\nHelp me combine these into: ';
 
 let scriptCtx = null;
-async function makeScript(list, name, item) {
-  scriptCtx = { list, name, item }; $('scOut').textContent = 'Writing...'; $('dScript').showModal();
+const KINDS = {
+  'Reel script': 'Write a 30 to 45 second Instagram reel script. Use this layout: HOOK (first 3 seconds), then 3 numbered BEATS, then a closing line, then a SHOT LIST of 4 simple shots. Each beat gives the voiceover line and what is on screen.',
+  'Carousel slides': 'Write copy for a 6 slide Instagram carousel. Slide 1 is a cover title of at most 7 words. Slides 2 to 5 each carry one point in at most 25 words. Slide 6 says what to do next. Label each slide.',
+  'Caption': 'Write one Instagram caption of 60 to 110 words in plain paragraphs, with no bullet lists and no hashtags inside the text. Add 5 hashtags on a last line.',
+  'Shot list': 'Write a shot list of 8 to 10 shots that could be filmed at the ashram in one hour with a phone. For each shot give the framing, the action and the length in seconds.'
+};
+async function makeScript(list, name, item, kind) {
+  if (!kind) { kind = await pick('What should Claude draft?', Object.keys(KINDS)); if (!kind) return; }
+  scriptCtx = { list, name, item, kind }; $('scT').textContent = kind; $('scOut').textContent = 'Writing...'; $('dScript').showModal();
   try {
     const mat = list.map(i => `Title: ${i.aiTitle || i.title}\nIdea: ${i.idea || ''}\nSummary: ${i.summary || ''}\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}${i.userNote ? '\nMy note: ' + i.userNote : ''}${i.transcript ? '\nTranscript: ' + i.transcript.slice(0, 4000) : ''}`).join('\n\n');
-    const out = await claudeRaw(`Write a 30 to 45 second Instagram reel script for Sivananda Dhanwantari Ashram, Neyyar Dam, using the ideas below${name ? ' for the piece "' + name + '"' : ''}. Adapt the technique to a yoga and ashram setting. Use this layout: HOOK (first 3 seconds), then 3 numbered BEATS, then a closing line, then a SHOT LIST of 4 simple shots. Each beat gives the voiceover line and what is on screen. ${RULES}\n\n${mat}`, 1200);
+    const out = await claudeRaw(`This is for Sivananda Dhanwantari Ashram, Neyyar Dam${name ? ', for the piece "' + name + '"' : ''}. Use the ideas below and adapt the technique to a yoga and ashram setting. ${KINDS[kind]} ${RULES}\n\n${mat}`, 1200);
     $('scOut').textContent = out.trim();
-    if (item) { item.script = out.trim(); await save(item); }
+    if (item) { item.script = out.trim(); item.scriptKind = kind; await save(item); }
   } catch (e) { $('scOut').textContent = e.message; }
 }
 $('scCopy').onclick = () => copy($('scOut').textContent); $('scX').onclick = () => $('dScript').close();
-$('scMore').onclick = () => scriptCtx && makeScript(scriptCtx.list, scriptCtx.name, scriptCtx.item);
+$('scMore').onclick = () => scriptCtx && makeScript(scriptCtx.list, scriptCtx.name, scriptCtx.item, scriptCtx.kind);
 
 // --- interactions
 let pressT, pressed = false;
@@ -629,6 +691,11 @@ $('main').addEventListener('click', async e => {
   if (id0 === 'goSet') return $('bSet').click();
   if (id0 === 'goPerm') return allowSharing();
   if (id0 === 'goTest') return A ? A.testShare() : toast('Open this in the app');
+  if (id0 === 'goClear') { filter = 'all'; $('q').value = ''; return render(); }
+  if (e.target.closest('#goSort')) { const v = await pick('Sort by', Object.values(SORTS)); if (v) { sortBy = Object.keys(SORTS).find(k => SORTS[k] === v); localStorage.setItem('sort', sortBy); render(); } return; }
+  if (id0 === 'askNew') { chat = []; focus = null; return render(); }
+  if (id0 === 'askCopy') return copy(chat[chat.length - 1].text);
+  if (id0 === 'askFocus') { focus = null; return render(); }
   if (id0 === 'goRetry') { items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue); return; }
   if (id0 === 'newProj') { const n = await askText('Project name'); if (n && !getProjects().includes(n)) { setProjects([...getProjects(), n]); projOpen.add(n); render(); } return; }
   if (e.target.dataset.sug) return ask(e.target.dataset.sug);
@@ -647,11 +714,13 @@ $('main').addEventListener('click', async e => {
   if (pressed) { pressed = false; return; }
   if (selected.size && a !== 'used') return toggleSel(id);
   if (!a) return;
-  if (a === 'toggle') { const was = li.classList.contains('open'); document.querySelectorAll('li.open').forEach(x => x.classList.remove('open')); if (!was) li.classList.add('open'); open = was ? null : id; return; }
+  if (a === 'toggle') { const was = li.classList.contains('open'); document.querySelectorAll('li.open').forEach(x => x.classList.remove('open')); if (!was) { li.querySelector('.relslot').innerHTML = relHtml(it); li.classList.add('open'); } open = was ? null : id; return; }
   if (a === 'used') { it.used = e.target.checked; await save(it); tick(); return render(); }
   if (a === 'tag') { filter = 't:' + e.target.dataset.t; view = 'lib'; window.scrollTo(0, 0); return render(); }
   if (a === 'cat') { it.category = e.target.dataset.c; it.catLocked = true; await save(it); tick(); return render(); }
   if (a === 'pin') { it.pinned = !it.pinned; await save(it); tick(); return render(); }
+  if (a === 'rel') { open = e.target.dataset.rid; render(); setTimeout(() => document.querySelector(`li[data-id="${open}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); return; }
+  if (a === 'askit') { focus = it; chat = []; view = 'ask'; window.scrollTo(0, 0); render(); cIn.focus(); return; }
   if (a === 'brief') return copy(briefOf(it));
   if (a === 'script') return makeScript([it], '', it);
   if (a === 'share') return shareOut(textOf(it));
@@ -664,6 +733,10 @@ $('main').addEventListener('click', async e => {
 $('filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
 $('views').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; selected.clear(); window.scrollTo(0, 0); render(); } };
 $('q').oninput = render;
+$('qx').onclick = () => { $('q').value = ''; render(); $('q').focus(); };
+addEventListener('scroll', () => $('bar').classList.toggle('stuck', scrollY > 4 && $('bar').getBoundingClientRect().top <= 0), { passive: true });
+new ResizeObserver(() => syncH()).observe($('composer'));
+addEventListener('online', () => items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue));
 
 async function deleteItems(list) {
   const ids = new Set(list.map(i => i.id)); const backup = [...list];
@@ -705,12 +778,16 @@ function renderProj() {
 }
 
 // --- ask (Claude's words are set in the serif, like the launcher)
-let chat = [], ctxItems = [];
+let chat = [], ctxItems = [], focus = null;
 const SUGG = ['What have I saved about writing hooks?', 'Which saves could become a reel for the ashram?', 'What are my unused saves about AI?', 'Summarise what I saved this week'];
 function renderAsk() {
   if (!items.length) { $('main').innerHTML = `<div class="ask-empty">${sprite('LookingAround', 4)}<h2 class="serif">Nothing to ask about yet</h2><p class="note">Save a few reels or articles first. Then ask things like "what did I save about hooks?"</p></div>`; return; }
   let html = chat.map(m => m.role === 'me' ? `<div class="say">${esc(m.text)}</div>` : `<div class="claude">${m.text === 'Thinking...' ? sprite('Thinking', 2) : ''}${esc(m.text).replace(/\[(\d+)\]/g, (s, n) => `<button class="ref" data-ref="${n}">${n}</button>`)}</div>`).join('');
-  if (!chat.length) html = `<div class="ask-empty">${sprite('LookingAround', 4)}<h2 class="serif">What would you like to find?</h2><div class="sug">${SUGG.map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+  const busy = chat.length && chat[chat.length - 1].text === 'Thinking...';
+  if (chat.length && !busy) html += `<div class="pills" style="margin-top:4px"><button class="pill" id="askCopy">Copy answer</button><button class="pill" id="askNew">New chat</button></div>`;
+  const FS = ['What is the main technique here?', 'How could I use this for an ashram reel?', 'Give me three hooks based on this'];
+  if (!chat.length) html = `<div class="ask-empty">${sprite('LookingAround', 4)}<h2 class="serif">${focus ? 'Ask about this save' : 'What would you like to find?'}</h2><div class="sug">${(focus ? FS : SUGG).map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+  if (focus) html = `<button class="chip focuschip" id="askFocus" aria-pressed="true">About: ${esc((focus.aiTitle || focus.title || 'this save').slice(0, 40))}  x</button>` + html;
   $('main').innerHTML = html; setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
 }
 async function ask(q) {
@@ -718,7 +795,9 @@ async function ask(q) {
   try {
     ctxItems = [...items].sort((a, b) => b.savedAt - a.savedAt).slice(0, 120);
     const lib = ctxItems.map((i, n) => `[${n + 1}] ${i.aiTitle || i.title} | ${i.category} | ${i.used ? 'used' : 'unused'} | saved ${new Date(i.savedAt).toLocaleDateString('en-GB')}${i.project ? ' | project ' + i.project : ''}\nIdea: ${i.idea || ''} Summary: ${(i.summary || i.description || '').slice(0, 280)} Tags: ${(i.tags || []).join(', ')}${i.userNote ? ' Note: ' + i.userNote : ''}`).join('\n');
-    chat[chat.length - 1].text = (await claudeRaw(`You answer questions about the user's saved library of Instagram reels and articles. Use only the library below. Cite saves by their number in square brackets, like [3]. If the library does not cover the question, say so plainly. ${RULES} Keep answers short and practical.\n\nLIBRARY:\n${lib}\n\nQUESTION: ${q}`, 900)).trim();
+    const past = chat.slice(0, -2).slice(-6).map(m => (m.role === 'me' ? 'User: ' : 'You: ') + m.text).join('\n');
+    const f = focus && `THE USER IS ASKING ABOUT THIS ONE SAVE, number [${ctxItems.indexOf(focus) + 1}]:\nTitle: ${focus.aiTitle || focus.title}\nSummary: ${focus.summary || ''}\nIdea: ${focus.idea || ''}\n${(focus.takeaways || []).map(t => '- ' + t).join('\n')}${focus.userNote ? '\nNote: ' + focus.userNote : ''}${focus.transcript ? '\nTranscript: ' + focus.transcript.slice(0, 12000) : ''}${focus.text ? '\nArticle: ' + focus.text.slice(0, 8000) : ''}`;
+    chat[chat.length - 1].text = (await claudeRaw(`You answer questions about the user's saved library of Instagram reels and articles. Use only the library below. Cite saves by their number in square brackets, like [3]. If the library does not cover the question, say so plainly. ${RULES} Keep answers short and practical.\n\nLIBRARY:\n${lib}${f ? '\n\n' + f : ''}${past ? '\n\nEARLIER IN THIS CHAT:\n' + past : ''}\n\nQUESTION: ${q}`, 900)).trim();
   } catch (e) { chat[chat.length - 1].text = e.message; }
   render();
 }
@@ -730,8 +809,9 @@ cIn.oninput = sync;
 async function send() {
   const t = cIn.value.trim(); if (!t) return;
   cIn.value = ''; sync(); tick();
-  const url = findUrl(t);
-  if (url) { const note = t.replace(url, '').trim(); view = 'lib'; await addItem({ url, note }); snack('Saved. Filing now.'); }
+  const urls = [...new Set((t.match(/https?:\/\/[^\s]+/g) || []))];
+  if (urls.length > 1) { view = 'lib'; const before = items.length; for (const u of urls) await addItem({ url: u }); const n = items.length - before; snack(n ? `Saved ${n} ${n === 1 ? 'link' : 'links'}. Filing now.` : 'Those are already saved.'); }
+  else if (urls.length) { const url = urls[0], note = t.replace(url, '').trim(); view = 'lib'; await addItem({ url, note }); snack('Saved. Filing now.'); }
   else ask(t);
 }
 $('bSend').onclick = send;
@@ -745,7 +825,15 @@ $('bPlus').onclick = async () => {
 // --- settings and chrome
 const toMarkdown = () => { const by = {}; items.forEach(i => (by[i.category] ||= []).push(i)); return '# Claude Save library\n\n' + Object.entries(by).map(([c, l]) => `## ${c}\n\n` + l.map(i => `### ${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || ''}\n\n**Idea:** ${i.idea || ''}\n\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}\n`).join('\n')).join('\n'); };
 $('bExport').onclick = () => items.length ? shareOut(toMarkdown()) : toast('Nothing to export yet');
-$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sCats').value = c.cats.join('\n'); $('sName').value = c.name || 'Pranava'; $('sRestore').value = ''; const ok = notifOk(); $('sShareV').textContent = ok ? 'Allowed' : 'Allow in Android'; $('sShareV').className = 'v ' + (ok ? 'ok' : 'go'); $('dSet').showModal(); };
+$('bSet').onclick = () => { const c = cfg(); $('sClaude').value = c.claudeKey; $('sClaudeModel').value = c.claudeModel; $('sKey').value = c.key; $('sModel').value = c.model; $('sCats').value = c.cats.join('\n'); $('sName').value = c.name || 'Pranava'; $('sRestore').value = ''; $('sKeyRes').style.display = 'none'; $('sClaude').type = $('sKey').type = 'password'; $('sShow').textContent = 'Show keys'; const ok = notifOk(); $('sShareV').textContent = ok ? 'Allowed' : 'Allow in Android'; $('sShareV').className = 'v ' + (ok ? 'ok' : 'go'); $('dSet').showModal(); };
+$('sShow').onclick = () => { const on = $('sClaude').type === 'password'; $('sClaude').type = $('sKey').type = on ? 'text' : 'password'; $('sShow').textContent = on ? 'Hide keys' : 'Show keys'; };
+$('sTestKeys').onclick = async () => {
+  const out = $('sKeyRes'); out.style.display = ''; out.style.color = ''; out.textContent = 'Testing...'; const res = [];
+  const ck = $('sClaude').value.trim(), gk = $('sKey').value.trim();
+  if (ck) { try { const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': ck, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: $('sClaudeModel').value.trim() || 'claude-haiku-5-5', max_tokens: 5, messages: [{ role: 'user', content: 'Say ok' }] }) }); res.push(r.ok ? 'Claude key works.' : r.status === 401 ? 'Claude rejected the key.' : r.status === 404 ? 'Claude key works, but the model name is wrong.' : r.status === 429 || r.status === 529 ? 'Claude key works, but Claude is busy right now.' : 'Claude answered with error ' + r.status + '.'); } catch (e) { res.push('Could not reach Claude. Check the connection.'); } } else res.push('No Claude key entered.');
+  if (gk) { try { const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': gk } }); res.push(r.ok ? 'Gemini key works.' : 'Gemini rejected the key.'); } catch (e) { res.push('Could not reach Gemini.'); } } else res.push('No Gemini key, so videos get no transcript.');
+  out.textContent = res.join(' ');
+};
 $('sShare').onclick = () => { $('dSet').close(); allowSharing(); };
 $('sTest').onclick = () => { $('dSet').close(); A ? A.testShare() : toast('Open this in the app'); };
 $('sBackup').onclick = () => shareOut('CLAUDESAVE-BACKUP\n' + JSON.stringify({ items, projects: getProjects() }));
