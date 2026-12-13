@@ -105,7 +105,28 @@ li.sel{background:var(--elev)}
 .meta .ok{color:var(--sage)}.meta .warn{color:var(--kraft)}.meta .bad{color:var(--red)}.meta .clay{color:var(--clay)}
 .meta .tg{border:1px solid var(--chip);background:none;color:var(--t2);border-radius:8px;font-size:12px;padding:1px 8px;min-height:22px}
 li.used .t{color:var(--t3);text-decoration:line-through;text-decoration-color:var(--chip)}
-.thumb{width:60px;height:60px;border-radius:12px;object-fit:cover;background:var(--elev);flex:none}
+.thumb{position:relative;width:76px;height:57px;border-radius:10px;overflow:hidden;background:var(--elev);flex:none;display:grid;place-items:center}
+.thumb.v{width:58px;height:92px}
+.thumb img,.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb .gl{width:20px;height:20px;fill:none;stroke:var(--t3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.thumb .pl{position:absolute;left:5px;bottom:5px;width:14px;height:14px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+.thumb.v::after,.cover.v::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.45));pointer-events:none}
+.thumb .pl{z-index:1}
+.top{display:flex;gap:16px;align-items:flex-start}
+.cover{position:relative;border:0;padding:0;background:var(--elev);border-radius:14px;overflow:hidden;flex:none;display:grid;place-items:center;width:100%;aspect-ratio:16/9}
+.cover.v{width:124px;aspect-ratio:9/16}
+.cover .play{position:relative;z-index:1;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);display:grid;place-items:center}
+.cover .play svg{width:18px;height:18px;fill:#fff;margin-left:2px}
+.cover .src{position:absolute;z-index:1;left:8px;bottom:7px;font-size:11.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.lead{font-family:var(--serif);font-size:19px;line-height:1.4;letter-spacing:-.01em}
+.use{background:var(--box);border-radius:14px;padding:12px 14px}.use h4{margin:0 0 3px;font-size:12.5px;font-weight:500;color:var(--clay)}.use p{font-size:15px;line-height:1.5;color:var(--name)}
+.pts{list-style:none;display:flex;flex-direction:column;gap:7px}.pts li{border:0;display:flex;gap:10px;font-size:15px;line-height:1.45;color:var(--name)}.pts li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--clay);flex:none;margin-top:9px}
+.filed{border:0;background:none;padding:0;text-align:left;font-size:13px;color:var(--t3);display:flex;gap:7px;align-items:center;min-height:28px}
+.acts{display:flex;gap:8px}.acts .pill{flex:1;padding:0 8px;height:42px}.acts .pill.sm{flex:none;width:42px;padding:0}
+.acts .pill svg{width:20px;height:20px;fill:var(--icon)}
+.more summary{cursor:pointer;color:var(--t2);font-size:14px;min-height:36px;display:flex;align-items:center;list-style:none}.more summary::-webkit-details-marker{display:none}.more summary{justify-content:space-between;min-height:44px;border-top:1px solid var(--line)}
+.cp{width:40px;height:40px;border:0;background:none;border-radius:50%;display:grid;place-items:center;padding:0;margin-right:-8px}.cp:active{background:var(--elev)}.cp svg{width:19px;height:19px;fill:none;stroke:var(--t2);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.more .read{font-size:15px;line-height:1.7;color:var(--t2);white-space:pre-wrap;max-height:300px;overflow:auto;margin:2px 0 8px}
 .skel{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .skel i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--elev) 25%,var(--line-on) 50%,var(--elev) 75%);background-size:200% 100%;animation:sh 1.4s linear infinite}
 .skel i:nth-child(2){width:65%}
@@ -114,7 +135,7 @@ li.used .t{color:var(--t3);text-decoration:line-through;text-decoration-color:va
 .detail{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s var(--move)}
 li.open .detail{grid-template-rows:1fr}
 .detail>div{overflow:hidden;min-height:0}
-.dpad{padding:2px 18px 18px 56px;display:flex;flex-direction:column;gap:16px}
+.dpad{padding:2px 18px 18px;display:flex;flex-direction:column;gap:14px}
 .sec h4{margin:0 0 4px;font-size:13px;font-weight:500;color:var(--t2)}
 .sec p,.sec li{font-family:var(--serif);font-size:16.5px;line-height:1.6;letter-spacing:-.005em;color:var(--t1)}
 .sec ul{padding-left:18px;list-style:disc}.sec li{border:0;padding:1px 0}
@@ -279,6 +300,7 @@ select.in{appearance:none}
   <div class="line" id="sShare" role="button"><span>Sharing and notifications</span><span class="v" id="sShareV"></span></div>
   <div class="line" id="sTest" role="button"><span>Try the share menu</span><span class="v">Opens Android's Share</span></div>
   <div class="sect">Library</div>
+  <div class="line" id="sTidy" role="button"><span>Sort every save again</span><span class="v">Claude re-reads them</span></div>
   <label class="f">Categories, one per line<textarea class="in" id="sCats" rows="7"></textarea></label>
   <label class="f">Restore from a backup, paste the backup text<textarea class="in" id="sRestore" rows="2"></textarea></label>
   <div class="pills"><button class="pill clay big" value="go">Save settings</button><button class="pill big" value="x">Cancel</button><button class="pill big" type="button" id="sBackup">Share backup</button></div>
@@ -458,16 +480,45 @@ async function mediaPart(item) {
 const step = (item, s) => { item.step = s; if (shown === item.id) setSheet(item); renderSoft(); };
 const queue = []; let running = false;
 const enqueue = it => { if (!queue.includes(it.id)) queue.push(it.id); if (!running) runQueue(); };
-async function runQueue() { running = true; A && A.keepAlive && A.keepAlive(true); try { while (queue.length) { const it = items.find(i => i.id === queue.shift()); if (it) await process(it); } } finally { running = false; A && A.keepAlive && A.keepAlive(false); render(); } }
+async function runQueue() { running = true; A && A.keepAlive && A.keepAlive(true); try { while (queue.length) { const qid = queue.shift(), it = items.find(i => i.id === qid); if (it) await process(it); } } finally { running = false; A && A.keepAlive && A.keepAlive(false); render(); } }
 
+const CAT_HINT = { 'AI and Tools': 'AI prompts, Claude, ChatGPT, apps, automations and software tips', 'Scripts and Writing': 'hooks, scripts, captions, storytelling and copywriting', 'Video Editing': 'editing, cuts, transitions, colour, sound, camera and filming technique', 'Ashram Video Templates': 'a reel format, trend or structure worth copying for an ashram video', 'Articles and Reading': 'articles and long reads to keep', 'Ideas and Inspiration': 'ideas, quotes and references that fit nowhere above' };
+function catGuide(c) {
+  const hints = c.cats.filter(x => CAT_HINT[x]).map(x => `${x} = ${CAT_HINT[x]}`).join('; ');
+  const mine = items.filter(i => i.catLocked && i.status === 'done' && c.cats.includes(i.category)).slice(0, 12).map(i => `"${i.aiTitle || i.title}" went to ${i.category}`).join('; ');
+  return `Judge by what the speaker or writer teaches, using the transcript first, and not by the platform.${hints ? ' Guide: ' + hints + '.' : ''}${mine ? ' The user filed these by hand, so follow the same thinking: ' + mine + '.' : ''} Use "Other" only when nothing else fits.`;
+}
+const matchCat = (v, c) => c.cats.find(x => x.toLowerCase() === String(v || '').trim().toLowerCase()) || null;
+const isVid = i => !!i.localFile || /instagram\.com|youtu|tiktok\.com|vimeo\.com/.test(i.url || '');
+function shrink(src, w, h) { const k = Math.min(1, 360 / w), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.78); }
+// Instagram cover links expire, so keep a small copy of the cover with the save
+async function keepThumb(item) {
+  if (item.thumb || item.thumbTried) return; item.thumbTried = true;
+  try {
+    if (item.image) { const r = JSON.parse(await nat('download', item.image)); const bmp = await createImageBitmap(await (await fetch('/files/' + r.name)).blob()); item.thumb = shrink(bmp, bmp.width, bmp.height); }
+    else if (item.localFile && /video/.test(item.localMime || '')) {
+      item.thumb = await new Promise((res, rej) => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = '/files/' + item.localFile; const t = setTimeout(() => rej(new Error('slow')), 8000);
+        v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); }; v.onseeked = () => { clearTimeout(t); try { res(shrink(v, v.videoWidth, v.videoHeight)); } catch (e) { rej(e); } }; v.onerror = () => { clearTimeout(t); rej(new Error('video')); }; });
+    }
+  } catch (e) {}
+}
+async function retidy() {
+  const c = cfg(), list = items.filter(i => i.status === 'done' && !i.catLocked).slice(0, 150); if (!list.length) return toast('Nothing to sort');
+  toast('Sorting ' + list.length + ' saves...');
+  try {
+    const out = await claude(`Sort these saved items into categories. Categories: ${JSON.stringify(c.cats)}. ${catGuide(c)}\nReturn JSON mapping each item number to a category, like {"1":"...","2":"..."}.\n\n` + list.map((i, n) => `${n + 1}. ${i.aiTitle || i.title} | ${i.about || ''} | ${i.idea || ''} | tags: ${(i.tags || []).join(', ')}`).join('\n'));
+    let moved = 0; for (let n = 0; n < list.length; n++) { const k = matchCat(out[n + 1], c); if (k && k !== list[n].category) { list[n].category = k; list[n].why = ''; await save(list[n]); moved++; } }
+    render(); toast(moved ? `Moved ${moved} ${moved === 1 ? 'save' : 'saves'}` : 'Everything was already in the right place');
+  } catch (e) { toast(e.message); }
+}
 async function process(item) {
   const c = cfg();
   if (!c.claudeKey && !c.key) { item.status = 'saved'; item.error = 'Add your Claude key in Settings, then it files itself.'; await save(item); setSheet(item); return render(); }
   item.status = 'processing'; item.error = ''; await save(item); render();
   try {
     if (item.url && !item.title) { step(item, 'Reading the page'); await extract(item); await save(item); }
-    const isVid = item.localFile || /instagram\.com|youtu/.test(item.url || '');
-    if (!item.transcript && isVid) {
+    keepThumb(item).then(() => save(item)).then(renderSoft);
+    if (!item.transcript && isVid(item)) {
       if (c.key) {
         step(item, 'Getting the audio'); const media = await mediaPart(item);
         if (media) { step(item, 'Listening'); item.transcript = (await gemini([media, { text: 'Transcribe the speech in this media verbatim with no timestamps. Return JSON: {"transcript": "..."}. Use an empty string if there is no speech.' }])).transcript || ''; }
@@ -481,15 +532,17 @@ Return JSON with these keys:
 - summary: 2 to 3 plain sentences on what this is.
 - idea: the single core idea or technique worth remembering, one sentence.
 - about: a short topic label, max 8 words.
-- category: exactly one of ${JSON.stringify(c.cats)}.
+- category: exactly one of ${JSON.stringify(c.cats)}. ${catGuide(c)}
+- why: why it belongs in that category, max 10 words.
+- use: one sentence on how they could use this in their own ashram video or writing work. Be specific to the material.
 - tags: 3 to 6 lowercase tags.
-- takeaways: up to 5 short, actionable points.
+- takeaways: up to 4 short points they can act on, each under 14 words.
 ${RULES} If the material is thin, say so in the summary.
 
 ${src}`;
     const a = c.claudeKey ? await claude(prompt) : await gemini([{ text: prompt }]);
-    Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, tags: a.tags || [], takeaways: a.takeaways || [] });
-    if (!item.catLocked) item.category = c.cats.includes(a.category) ? a.category : 'Other';
+    Object.assign(item, { aiTitle: a.title, summary: a.summary, idea: a.idea, about: a.about, use: a.use || '', tags: a.tags || [], takeaways: a.takeaways || [] });
+    if (!item.catLocked) { item.category = matchCat(a.category, c) || (c.cats.includes('Other') ? 'Other' : c.cats[c.cats.length - 1]); item.why = a.why || ''; }
     item.status = 'done'; item.step = ''; item.tries = 0;
   } catch (e) {
     const soft = /busy|limit reached|Failed to fetch|NetworkError|timed out/i.test(e.message);
@@ -620,13 +673,17 @@ function related(i) {
   return items.filter(x => x.id !== i.id).map(x => [x, (x.tags || []).filter(t => tg.has(t)).length + (i.project && x.project === i.project ? 2 : 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
 }
 const relHtml = i => { const r = related(i); return r.length ? `<div class="note" style="margin-bottom:8px">Related saves</div><div class="rel">${r.map(x => `<button data-a="rel" data-rid="${x.id}">${esc(x.aiTitle || x.title || 'Untitled')}</button>`).join('')}</div>` : ''; };
+const GL = { play: '<svg class="pl" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>', doc: '<svg class="gl" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>', vid: '<svg class="gl" viewBox="0 0 24 24"><path d="M9 7.5v9l8-4.5z"/></svg>', note: '<svg class="gl" viewBox="0 0 24 24"><path d="M5 5h14v10l-4 4H5zM15 19v-4h4M9 10h6"/></svg>' };
+const pic = i => { const src = i.thumb || i.image; return src ? `<img src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''; };
 function row(i) {
-  const title = i.aiTitle || i.title || i.url || 'Untitled';
+  const title = i.aiTitle || i.title || i.url || 'Untitled', v = isVid(i);
   const proc = i.status === 'processing';
   const state = { error: '<span class="bad">Needs a retry</span>', saved: '<span class="warn">Not filed yet</span>' }[i.status] || '';
-  const sec = (h, v) => v ? `<div class="sec"><h4>${h}</h4><p>${esc(v)}</p></div>` : '';
-  const k = i.takeaways?.length ? `<div class="sec"><h4>Takeaways</h4><ul>${i.takeaways.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
-  const det = (h, v) => v ? `<div class="sec"><details><summary>${h}</summary><p class="read">${esc(v)}</p></details></div>` : '';
+  const det = (h, t, k) => t ? `<details class="more"><summary><span>${h}</span>${k ? `<button class="cp" data-a="cp" data-k="${k}" aria-label="Copy ${h.toLowerCase()}"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></svg></button>` : ''}</summary><p class="read">${esc(t)}</p></details>` : '';
+  const pts = (i.takeaways || []).slice(0, 4);
+  const cover = `<button class="cover ${v ? 'v' : ''}" data-a="open" aria-label="Open original">${pic(i)}${v ? `<span class="play">${GL.play.replace(' class="pl"', '')}</span>` : ''}<span class="src">${esc(i.platform || '')}</span></button>`;
+  const lead = i.idea ? `<p class="lead">${esc(i.idea)}</p>` : i.summary ? `<p class="lead">${esc(i.summary)}</p>` : '';
+  const hasCover = i.url && (v || i.thumb || i.image);
   return `<li class="${i.used ? 'used' : ''} ${open === i.id ? 'open' : ''} ${selected.has(i.id) ? 'sel' : ''}" data-id="${i.id}">
     <div class="row">
       <input type="checkbox" class="chk" data-a="used" ${i.used ? 'checked' : ''} aria-label="Used">
@@ -635,25 +692,17 @@ function row(i) {
         ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${hl(i.idea || i.description || i.error || '', curQ)}</span>`}
         <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
-      ${i.image ? `<img class="thumb" src="${esc(i.image)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''}
+      <span class="thumb ${v ? 'v' : ''}" data-a="toggle">${v ? '' : GL[i.url ? 'doc' : 'note']}${pic(i)}${v ? GL.play : ''}</span>
     </div>
     <div class="detail"><div><div class="dpad">
-      ${sec('Summary', i.summary)}${sec('The idea', i.idea)}${k}${sec('Your note', i.userNote)}
-      ${det(i.scriptKind || 'Script draft', i.script)}${det('Transcript', i.transcript)}${det('Article text', i.text && i.text.slice(0, 8000))}
-      ${i.transcriptNote ? `<p class="note">${esc(i.transcriptNote)}</p>` : ''}
+      ${hasCover && v ? `<div class="top">${cover}<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}</div></div>` : `${hasCover ? cover : ''}${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}`}
+      ${i.use ? `<div class="use"><h4>How to use it</h4><p>${esc(i.use)}</p></div>` : ''}
+      ${pts.length ? `<ul class="pts">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${i.error ? `<p class="note" style="color:var(--red)">${esc(i.error)}</p>` : ''}
-      <div><div class="note" style="margin-bottom:8px">Category</div><div class="cats">${cfg().cats.map(c => `<button class="chip" data-a="cat" data-c="${esc(c)}" aria-pressed="${c === i.category}">${dot(c)}${esc(c)}</button>`).join('')}</div></div>
+      <div class="acts"><button class="pill clay" data-a="script">Make a draft</button><button class="pill" data-a="askit">Ask</button><button class="pill" data-a="brief">Copy</button><button class="pill sm" data-a="more" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+      <button class="filed" data-a="chcat">${dot(i.category)}<span>${i.catLocked ? 'You filed this under' : 'Filed under'} ${esc(i.category)}${!i.catLocked && i.why ? ': ' + esc(i.why) : ''}. Tap to change.</span></button>
+      <div>${i.idea && i.summary ? det('Summary', i.summary) : ''}${det(i.scriptKind || 'Draft', i.script, 'script')}${det('Transcript', i.transcript, 'transcript')}${det('Article text', i.text && i.text.slice(0, 8000), 'text')}${i.transcriptNote ? `<p class="note" style="margin-top:6px">${esc(i.transcriptNote)}</p>` : ''}</div>
       <div class="relslot">${open === i.id ? relHtml(i) : ''}</div>
-      <div class="pills"><button class="pill clay" data-a="brief">Copy for Claude</button><button class="pill" data-a="script">Make a draft</button><button class="pill" data-a="askit">Ask about this</button></div>
-      <div class="pills">
-        <button class="pill" data-a="share">Share summary</button>
-        ${i.url ? '<button class="pill" data-a="open">Open original</button>' : ''}
-        <button class="pill" data-a="pin">${i.pinned ? 'Unpin' : 'Pin'}</button>
-        <button class="pill" data-a="proj">${i.project ? 'Project: ' + esc(i.project) : 'Add to project'}</button>
-        <button class="pill" data-a="edit">Edit</button>
-        ${i.status !== 'processing' ? `<button class="pill" data-a="retry">${i.status === 'done' ? 'File again' : 'File now'}</button>` : ''}
-        <button class="pill red" data-a="del">Delete</button>
-      </div>
     </div></div></div></li>`;
 }
 const briefOf = i => [`I saved this ${i.platform || 'link'} and want to use it for my work.`, i.url && `Link: ${i.url}`, `Topic: ${i.about || i.aiTitle || i.title}`, i.idea && `Core idea: ${i.idea}`, i.summary && `Summary: ${i.summary}`, i.takeaways?.length && `Takeaways:\n${i.takeaways.map(t => '- ' + t).join('\n')}`, i.userNote && `My note: ${i.userNote}`, i.transcript && `Transcript:\n${i.transcript}`, '\nHelp me turn this into: '].filter(Boolean).join('\n');
@@ -710,14 +759,20 @@ $('main').addEventListener('click', async e => {
     if (e.target.closest('.phead')) { projOpen.has(name) ? projOpen.delete(name) : projOpen.add(name); return render(); }
   }
   const li = e.target.closest('li[data-id]'); if (!li) return;
-  const id = li.dataset.id, it = items.find(x => x.id === id), a = e.target.closest('[data-a]')?.dataset.a;
+  const id = li.dataset.id, it = items.find(x => x.id === id); let a = e.target.closest('[data-a]')?.dataset.a;
   if (pressed) { pressed = false; return; }
   if (selected.size && a !== 'used') return toggleSel(id);
   if (!a) return;
   if (a === 'toggle') { const was = li.classList.contains('open'); document.querySelectorAll('li.open').forEach(x => x.classList.remove('open')); if (!was) { li.querySelector('.relslot').innerHTML = relHtml(it); li.classList.add('open'); } open = was ? null : id; return; }
   if (a === 'used') { it.used = e.target.checked; await save(it); tick(); return render(); }
   if (a === 'tag') { filter = 't:' + e.target.dataset.t; view = 'lib'; window.scrollTo(0, 0); return render(); }
-  if (a === 'cat') { it.category = e.target.dataset.c; it.catLocked = true; await save(it); tick(); return render(); }
+  if (a === 'cp') { e.preventDefault(); tick(); return copy(it[e.target.closest('[data-k]').dataset.k] || ''); }
+  if (a === 'chcat') { const c = await pick('File under', cfg().cats); if (c) { it.category = c; it.catLocked = true; await save(it); tick(); render(); } return; }
+  if (a === 'more') {
+    const M = { 'Open original': 'open', 'Share summary': 'share', [it.pinned ? 'Unpin' : 'Pin']: 'pin', [it.project ? 'Project: ' + it.project : 'Add to project']: 'proj', 'Edit title, tags and note': 'edit', [it.status === 'done' ? 'File again' : 'File now']: 'retry', 'Delete': 'del' };
+    if (!it.url) delete M['Open original']; if (it.status === 'processing') delete M[it.status === 'done' ? 'File again' : 'File now'];
+    const v = await pick('More', Object.keys(M)); if (!v) return; a = M[v];
+  }
   if (a === 'pin') { it.pinned = !it.pinned; await save(it); tick(); return render(); }
   if (a === 'rel') { open = e.target.dataset.rid; render(); setTimeout(() => document.querySelector(`li[data-id="${open}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); return; }
   if (a === 'askit') { focus = it; chat = []; view = 'ask'; window.scrollTo(0, 0); render(); cIn.focus(); return; }
@@ -727,7 +782,7 @@ $('main').addEventListener('click', async e => {
   if (a === 'open') return A ? A.openUrl(it.url) : window.open(it.url);
   if (a === 'edit') return editItem(it);
   if (a === 'proj') return setProject([it]);
-  if (a === 'retry') { it.title = it.title === 'Shared video' ? it.title : ''; it.transcriptNote = ''; return enqueue(it); }
+  if (a === 'retry') { it.title = it.title === 'Shared video' ? it.title : ''; it.transcriptNote = ''; it.thumbTried = false; return enqueue(it); }
   if (a === 'del') return deleteItems([it]);
 });
 $('filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
@@ -834,6 +889,7 @@ $('sTestKeys').onclick = async () => {
   if (gk) { try { const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': gk } }); res.push(r.ok ? 'Gemini key works.' : 'Gemini rejected the key.'); } catch (e) { res.push('Could not reach Gemini.'); } } else res.push('No Gemini key, so videos get no transcript.');
   out.textContent = res.join(' ');
 };
+$('sTidy').onclick = () => { $('dSet').close(); retidy(); };
 $('sShare').onclick = () => { $('dSet').close(); allowSharing(); };
 $('sTest').onclick = () => { $('dSet').close(); A ? A.testShare() : toast('Open this in the app'); };
 $('sBackup').onclick = () => shareOut('CLAUDESAVE-BACKUP\n' + JSON.stringify({ items, projects: getProjects() }));
@@ -860,6 +916,8 @@ window.onBack = () => {
   await load(); items.forEach(i => { if (i.status === 'processing') i.status = 'saved'; });
   render(); await window.onShare();
   if (cfg().claudeKey || cfg().key) items.filter(i => i.status === 'saved').forEach(enqueue);
+  if (A) for (const i of items.filter(i => !i.thumb && !i.thumbTried && (i.image || i.localFile)).slice(0, 40)) { await keepThumb(i); await save(i); }
+  render();
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load().then(render); window.onShare(); } });
 </script>
