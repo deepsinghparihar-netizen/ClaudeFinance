@@ -120,6 +120,13 @@ li.used .t{color:var(--t3);text-decoration:line-through;text-decoration-color:va
 .filed{border:0;background:none;padding:0;text-align:left;font-size:13px;color:var(--t3);display:flex;gap:7px;align-items:center;min-height:28px}
 .acts{display:flex;gap:8px}.acts .pill{flex:1;padding:0 8px;height:42px}.acts .pill.sm{flex:none;width:42px;padding:0}
 .acts .pill svg{width:20px;height:20px;fill:var(--icon)}
+.tabs{display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--line);margin-top:2px}
+.tab{border:0;background:none;padding:0;height:44px;font-size:15px;font-weight:500;color:var(--t3);border-bottom:2px solid transparent;margin-bottom:-1px}
+li:not(.tx) .tab[data-tab="sum"],li.tx .tab[data-tab="tx"]{color:var(--t1);border-bottom-color:var(--clay)}
+.tabs .cp{margin-left:auto}
+.pane{display:flex;flex-direction:column;gap:14px}li.tx .pane.sum,li:not(.tx) .pane.tx{display:none}
+.sumtext{font-size:15.5px;line-height:1.6;color:var(--name)}.h4{margin:0 0 8px;font-size:12.5px;font-weight:500;color:var(--t2)}
+.verb{font-size:15.5px;line-height:1.75;color:var(--name);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .more summary{cursor:pointer;color:var(--t2);font-size:14px;min-height:36px;display:flex;align-items:center;list-style:none}.more summary::-webkit-details-marker{display:none}.more summary{justify-content:space-between;min-height:44px;border-top:1px solid var(--line)}
 .cp{width:40px;height:40px;border:0;background:none;border-radius:50%;display:grid;place-items:center;padding:0;margin-right:-8px}.cp:active{background:var(--elev)}.cp svg{width:19px;height:19px;fill:none;stroke:var(--t2);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .more .read{font-size:15px;line-height:1.7;color:var(--t2);white-space:pre-wrap;max-height:300px;overflow:auto;margin:2px 0 8px}
@@ -172,6 +179,7 @@ li.open .detail{grid-template-rows:1fr}
 
 /* message box */
 .composer{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:22px 12px 12px;background:linear-gradient(180deg,rgba(0,0,0,0),var(--bg) 22px)}
+.composer{padding-right:80px}
 .composer .box{max-width:640px;margin:0 auto;background:var(--box);border:1px solid var(--chip);border-radius:28px;display:flex;align-items:flex-end;gap:6px;padding:6px}
 .composer textarea{flex:1;min-width:0;background:none;border:0;color:var(--t1);font:inherit;font-size:17px;caret-color:var(--clay);line-height:1.4;resize:none;padding:10px 4px;max-height:130px;outline:none}
 .rbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--btn);display:grid;place-items:center;padding:0;flex:none}
@@ -180,7 +188,7 @@ li.open .detail{grid-template-rows:1fr}
 .rbtn.send{background:var(--clay)}.rbtn.send:active{background:var(--clay-p)}
 .rbtn.send svg{stroke:var(--on-clay);stroke-width:2.2}
 .rbtn.send:disabled{background:var(--btn)}.rbtn.send:disabled svg{stroke:var(--t3)}
-.buddy{position:fixed;right:18px;bottom:calc(var(--ch,84px) - 14px);z-index:9;border:0;background:none;padding:8px 6px 0;min-width:48px;min-height:44px;display:grid;place-items:end center;transition:transform .2s var(--over)}
+.buddy{position:fixed;right:max(6px,calc(50vw - 320px + 6px));bottom:14px;z-index:12;width:72px;border:0;background:none;padding:8px 6px 0;min-width:48px;min-height:44px;display:grid;place-items:end center;transition:transform .2s var(--over)}
 .buddy:active{transform:scale(.9)}.buddy.hop{animation:hop .5s var(--over)}
 @keyframes hop{40%{transform:translateY(-10px)}}
 .selbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:11;max-width:616px;margin:0 auto;background:var(--elev);border:1px solid var(--line-on);border-radius:24px;padding:8px;display:none;gap:6px;align-items:center;overflow-x:auto}
@@ -247,7 +255,7 @@ select.in{appearance:none}
 
 <div class="composer" id="composer"><div class="box">
   <button class="rbtn" id="bPlus" aria-label="More"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-  <textarea id="cIn" rows="1" placeholder="Paste a link or ask" autocomplete="off"></textarea>
+  <textarea id="cIn" rows="1" placeholder="Paste a link or write a note" autocomplete="off"></textarea>
   <button class="rbtn send" id="bSend" aria-label="Send" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div></div>
 <button class="buddy" id="buddy" aria-label="Clawd. Tap to save the link you copied. Double tap for a save to use."></button>
@@ -424,12 +432,12 @@ const IG_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uat
 const WEB_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 const RULES = 'Write in simple English with UK spelling. Be direct. Do not use em dashes, emojis, or hook openers such as "Imagine". Do not invent facts that are not in the material.';
-async function claudeRaw(prompt, max = 1500) {
+async function claudeRaw(prompt, max = 1500, images = []) {
   const c = cfg(); if (!c.claudeKey) throw new Error('Add your Claude key in Settings first.');
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': c.claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: c.claudeModel, max_tokens: max, messages: [{ role: 'user', content: prompt }] })
+    body: JSON.stringify({ model: c.claudeModel, max_tokens: max, messages: [{ role: 'user', content: images.length ? [...images.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d.split(',')[1] } })), { type: 'text', text: prompt }] : prompt }] })
   });
   if (r.status === 401) throw new Error('Claude rejected the key. Check it in Settings.');
   if (r.status === 404) throw new Error('Claude does not know the model name "' + c.claudeModel + '". Change it in Settings.');
@@ -453,6 +461,7 @@ async function gemini(parts) {
 
 // ================= pipeline =================
 const ytId = u => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/) || [])[1] || '';
+const slugTitle = u => { try { const x = new URL(u), seg = x.pathname.split('/').filter(Boolean).filter(p => !/^\d+$/.test(p)).pop() || x.hostname; const t = decodeURIComponent(seg).replace(/\.(html?|php|aspx?)$/i, '').replace(/[-_+]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : x.hostname; } catch (e) { return u; } };
 async function extract(item) {
   const ig = /instagram\.com/.test(item.url), yt = ytId(item.url), host = new URL(item.url).hostname.replace(/^(www|m|amp)\./, '');
   item.platform = ig ? 'Instagram' : yt ? 'YouTube' : host;
@@ -461,7 +470,16 @@ async function extract(item) {
     item.image = `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`; item.short = /\/shorts\//.test(item.url);
   }
   let html = '';
-  try { html = await nat('fetchText', item.url, ig ? IG_UA : WEB_UA); } catch (e) { if (!item.title) item.title = item.hint || ''; if (!item.title) throw e; item.transcriptNote = 'The page did not open for the app, so only the shared title was used.'; return; }
+  try { html = await nat('fetchText', item.url, ig ? IG_UA : WEB_UA); }
+  catch (e) {
+    // a refused request (403 and the like) gets a second try in a hidden browser view, which most sites accept
+    try { if (ig || !A || !A.fetchRendered) throw e; step(item, 'Opening it like a browser'); html = await nat('fetchRendered', item.url); }
+    catch (e2) {
+      if (/Failed to fetch|resolve host|timed out|No address/i.test(e.message) && navigator.onLine === false) throw e;
+      if (!item.title) item.title = item.hint || slugTitle(item.url);
+      item.transcriptNote = 'This site did not let the app read the page, so it was filed from the title alone. Open the original to read it.'; return;
+    }
+  }
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const m = p => (doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`) || {}).content || '';
   if (!ig && !yt && m('og:site_name')) item.platform = m('og:site_name');
@@ -509,14 +527,45 @@ function catGuide(c) {
   return `Judge by what the speaker or writer teaches, using the transcript first, and not by the platform.${hints ? ' Guide: ' + hints + '.' : ''}${mine ? ' The user filed these by hand, so follow the same thinking: ' + mine + '.' : ''} Use "Other" only when nothing else fits.`;
 }
 const matchCat = (v, c) => c.cats.find(x => x.toLowerCase() === String(v || '').trim().toLowerCase()) || null;
-const isVid = i => !!i.localFile || /instagram\.com|youtu|tiktok\.com|vimeo\.com/.test(i.url || '');
-const isTall = i => !!i.localFile || i.short || /instagram\.com|tiktok\.com|\/shorts\//.test(i.url || '');
+const isVid = i => !!i.localFile || (/instagram\.com|youtu|tiktok\.com|vimeo\.com/.test(i.url || '') && !/instagram\.com\/p\/|youtube\.com\/post\//.test(i.url || '') && !i.slides);
+const isTall = i => !!i.localFile || !!i.slides || i.short || /instagram\.com|tiktok\.com|\/shorts\//.test(i.url || '');
 function shrink(src, w, h) { const k = Math.min(1, 360 / w), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.78); }
 // Instagram cover links expire, so keep a small copy of the cover with the save
+// ---- carousels: read the words on each slide
+const SOCIAL = /instagram\.com\/p\/|youtube\.com\/post\/|linkedin\.com|threads\.(net|com)|x\.com|twitter\.com|facebook\.com|pinterest\./;
+async function fileImage(name, max = 1200) {
+  const blob = await (await fetch('/files/' + name)).blob(); const bmp = await createImageBitmap(new Blob([await blob.arrayBuffer()]));
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82);
+}
+async function slideUrls(item) {
+  const code = (item.url.match(/instagram\.com\/p\/([\w-]+)/) || [])[1]; let urls = [];
+  if (code) {
+    try {
+      const raw = await nat('fetchText', `https://www.instagram.com/p/${code}/embed/captioned/`, WEB_UA);
+      const flat = raw.replace(/\\+\//g, '/').replace(/\\+u0026/g, '&').replace(/\\+"/g, '"').replace(/&amp;/g, '&');
+      urls = [...flat.matchAll(/"display_url":"(https:\/\/[^"]+)"/g)].map(m => m[1]);
+      if (!urls.length) urls = [...flat.matchAll(/<img[^>]+class="[^"]*EmbeddedMediaImage[^"]*"[^>]+src="([^"]+)"/g)].map(m => m[1]);
+    } catch (e) {}
+  }
+  if (!urls.length && item.image) urls = [item.image];
+  const seen = new Set(); return urls.filter(u => { const k = u.split('?')[0]; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 10);
+}
+async function readSlides(item) {
+  item.slidesTried = true; let imgs = [];
+  if (item.slides?.length) { for (const n of item.slides.slice(0, 12)) { try { imgs.push(await fileImage(n)); } catch (e) {} } }
+  else { for (const u of await slideUrls(item)) { try { imgs.push(await fileImage(JSON.parse(await nat('download', u)).name)); } catch (e) {} } }
+  if (!imgs.length) { if (item.slides?.length || /instagram\.com\/p\//.test(item.url || '')) item.transcriptNote = 'The slides did not load for the app. Screenshot them and share the screenshots to Claude Save to have them read.'; return; }
+  item.slideCount = imgs.length; if (!item.thumb) { item.thumb = imgs[0]; }
+  const ask = `These ${imgs.length === 1 ? 'is 1 image' : 'are ' + imgs.length + ' slides of a carousel, in order'}. Write out the words on each one exactly, as "Slide 1: ..." and so on. If a slide has no words, describe in one short line what it shows. Add nothing else.`;
+  const c = cfg();
+  item.slidesText = c.claudeKey ? (await claudeRaw(ask, 2500, imgs)).trim() : ((await gemini([...imgs.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] } })), { text: ask + ' Return JSON: {"text": "..."}' }])).text || '');
+}
 async function keepThumb(item) {
   if (item.thumb || item.thumbTried) return; item.thumbTried = true;
   try {
-    if (item.image) { const r = JSON.parse(await nat('download', item.image)); const bmp = await createImageBitmap(await (await fetch('/files/' + r.name)).blob()); item.thumb = shrink(bmp, bmp.width, bmp.height); }
+    if (item.slides?.length) item.thumb = await fileImage(item.slides[0], 360);
+    else if (item.image) item.thumb = await fileImage(JSON.parse(await nat('download', item.image)).name, 360);
     else if (item.localFile && /video/.test(item.localMime || '')) {
       item.thumb = await new Promise((res, rej) => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = '/files/' + item.localFile; const t = setTimeout(() => rej(new Error('slow')), 8000);
         v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); }; v.onseeked = () => { clearTimeout(t); try { res(shrink(v, v.videoWidth, v.videoHeight)); } catch (e) { rej(e); } }; v.onerror = () => { clearTimeout(t); rej(new Error('video')); }; });
@@ -539,6 +588,7 @@ async function process(item) {
   try {
     if (item.url && !item.title) { step(item, 'Reading the page'); await extract(item); await save(item); }
     keepThumb(item).then(() => save(item)).then(renderSoft);
+    if (!item.slidesText && !item.slidesTried && (item.slides?.length || SOCIAL.test(item.url || ''))) { step(item, 'Reading the slides'); try { await readSlides(item); } catch (e) { item.transcriptNote = 'The slides could not be read: ' + e.message; } await save(item); }
     if (!item.transcript && isVid(item)) {
       if (c.key) {
         step(item, 'Getting the audio'); const media = await mediaPart(item);
@@ -546,8 +596,8 @@ async function process(item) {
       } else item.transcriptNote = 'Add a free Gemini key in Settings to get video transcripts.';
     }
     step(item, 'Writing it up');
-    const src = [`URL: ${item.url || 'none'}`, item.title && `Title: ${item.title}`, item.platform && `Source: ${item.platform}${item.author ? ', by ' + item.author : ''}`, item.description && `Caption or description: ${item.description}`, item.userNote && `My note: ${item.userNote}`, item.transcript && `Transcript:\n${item.transcript.slice(0, 30000)}`, item.text && `Article text:\n${item.text}`].filter(Boolean).join('\n\n');
-    const prompt = `You file saved content for the media lead of a yoga ashram. They save Instagram reels, YouTube videos and articles from news apps and the web. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
+    const src = [`URL: ${item.url || 'none'}`, item.title && `Title: ${item.title}`, item.platform && `Source: ${item.platform}${item.author ? ', by ' + item.author : ''}`, item.description && `Caption or description: ${item.description}`, item.userNote && `My note: ${item.userNote}`, item.transcript && `Transcript:\n${item.transcript.slice(0, 30000)}`, item.slidesText && `Words on the carousel slides:\n${item.slidesText.slice(0, 20000)}`, item.text && `Article text:\n${item.text}`].filter(Boolean).join('\n\n');
+    const prompt = `You file saved content for the media lead of a yoga ashram. They save Instagram reels and carousels, YouTube videos and articles from news apps and the web. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
 Return JSON with these keys:
 - title: a clean title, max 10 words.
 - summary: 2 to 3 plain sentences on what this is.
@@ -572,11 +622,11 @@ ${src}`;
   }
   await save(item); if (shown === item.id) setSheet(item); render();
 }
-async function addItem({ url, note = '', file, hint = '' }) {
+async function addItem({ url, note = '', file, hint = '', images }) {
   url = url ? normUrl(url) : url;
   const existing = url && items.find(i => i.url === url);
   if (existing) { snack('Already saved. Opening it.'); view = 'lib'; filter = 'all'; open = existing.id; render(); return existing; }
-  const item = { id: crypto.randomUUID(), url, userNote: note, savedAt: Date.now(), hint, status: 'saved', category: 'Unsorted', tags: [], used: false, pinned: false, title: file ? 'Shared video' : '', localFile: file?.name, localMime: file?.mime };
+  const item = { id: crypto.randomUUID(), url, userNote: note, savedAt: Date.now(), hint, status: 'saved', category: 'Unsorted', tags: [], used: false, pinned: false, title: file ? 'Shared video' : images?.length && !url ? (images.length > 1 ? 'Shared slides' : 'Shared image') : '', localFile: file?.name, localMime: file?.mime, slides: images?.length ? images : undefined, platform: images?.length && !url ? 'Slides' : undefined };
   items.unshift(item); await save(item); render(); enqueue(item); return item;
 }
 
@@ -586,9 +636,9 @@ window.onShare = async () => {
   if (!A) return; const raw = A.getShare(); if (!raw) return;
   const s = JSON.parse(raw), url = findUrl(s.text, s.subject);
   const note = url ? '' : [s.subject, s.text].filter(Boolean).join('\n');
-  if (!url && !s.file && !note) return;
+  if (!url && !s.file && !note && !s.images?.length) return;
   const hint = url ? [s.subject, (s.text || '').replace(/https?:\/\/\S+/g, '')].map(x => (x || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length)[0] || '' : '';
-  const item = await addItem({ url, note, hint: hint.slice(0, 200), file: s.file ? { name: s.file, mime: s.mime } : null });
+  const item = await addItem({ url, note, hint: hint.slice(0, 200), file: s.file ? { name: s.file, mime: s.mime } : null, images: s.images });
   shown = item.id; setSheet(item); $('shNote').value = ''; $('sheet').classList.add('on'); tick();
 };
 function setSheet(item) {
@@ -614,14 +664,14 @@ $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSh
 let view = 'lib', filter = 'all', open = null, lastKey = '', sortBy = localStorage.getItem('sort') || 'new';
 const SORTS = { new: 'Newest first', old: 'Oldest first', todo: 'Unused first', az: 'A to Z' };
 const syncH = () => document.documentElement.style.setProperty('--ch', (selected.size ? 70 : $('composer').offsetHeight) + 'px'); const selected = new Set(); const projOpen = new Set();
-const VIEWS = [['lib', 'Library'], ['ask', 'Ask'], ['proj', 'Projects']];
+const VIEWS = [['lib', 'Library'], ['proj', 'Projects']];
 function render() {
   $('views').innerHTML = VIEWS.map(([v, t]) => `<button class="chip" data-v="${v}" aria-current="${view === v}">${t}</button>`).join('');
   $('bar').classList.toggle('nolib', view !== 'lib'); $('qw').classList.toggle('has', !!$('q').value);
   $('selbar').classList.toggle('on', selected.size > 0); $('composer').style.display = selected.size ? 'none' : ''; $('selN').textContent = selected.size + ' selected';
-  $('title').textContent = { lib: 'Claude Save', ask: 'Ask your saves', proj: 'Projects' }[view];
+  $('title').textContent = { lib: 'Claude Save', proj: 'Projects' }[view];
   buddySync();
-  ({ lib: renderLib, ask: renderAsk, proj: renderProj })[view]();
+  ({ lib: renderLib, proj: renderProj })[view]();
   const key = view + '|' + filter + '|' + sortBy; if (key !== lastKey) { lastKey = key; const m = $('main'); m.classList.remove('fresh'); void m.offsetWidth; m.classList.add('fresh'); clearTimeout(m._f); m._f = setTimeout(() => m.classList.remove('fresh'), 700); }
   mountSprites(); syncH();
 }
@@ -654,7 +704,7 @@ function renderLib() {
   if (filter.startsWith('t:')) f.splice(1, 0, [filter, '#' + filter.slice(2) + '  x']);
   const fh = f.map(x => `<button class="chip" data-f="${esc(x[0])}" aria-pressed="${filter === x[0]}">${x[3] || ''}${esc(x[1])}${x[2] ? `<span class="n">${x[2]}</span>` : ''}</button>`).join('');
   if ($('filters')._h !== fh) { $('filters')._h = fh; $('filters').innerHTML = fh; $('filters').querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }
-  const hay = i => JSON.stringify([i.aiTitle, i.title, i.summary, i.idea, i.about, i.transcript, i.tags, i.userNote, i.description, i.takeaways, i.project]).toLowerCase();
+  const hay = i => JSON.stringify([i.aiTitle, i.title, i.summary, i.idea, i.about, i.transcript, i.slidesText, i.tags, i.userNote, i.description, i.takeaways, i.project]).toLowerCase();
   const rows = items.filter(i => (filter === 'all' || (filter === 'todo' && !i.used) || (filter === 'used' && i.used) || (filter === 'week' && i.savedAt > wk) || (filter === 'pinned' && i.pinned) || filter === 'c:' + i.category || (filter.startsWith('t:') && (i.tags || []).includes(filter.slice(2)))) && q.every(w => hay(i).includes(w)))
     .sort((a, b) => (b.pinned - a.pinned) || (sortBy === 'old' ? a.savedAt - b.savedAt : sortBy === 'todo' ? (a.used - b.used) || b.savedAt - a.savedAt : sortBy === 'az' ? (a.aiTitle || a.title || '').localeCompare(b.aiTitle || b.title || '') : b.savedAt - a.savedAt));
   curQ = q;
@@ -677,37 +727,48 @@ function related(i) {
 const relHtml = i => { const r = related(i); return r.length ? `<div class="note" style="margin-bottom:8px">Related saves</div><div class="rel">${r.map(x => `<button data-a="rel" data-rid="${x.id}">${esc(x.aiTitle || x.title || 'Untitled')}</button>`).join('')}</div>` : ''; };
 const GL = { play: '<svg class="pl" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>', doc: '<svg class="gl" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>', vid: '<svg class="gl" viewBox="0 0 24 24"><path d="M9 7.5v9l8-4.5z"/></svg>', note: '<svg class="gl" viewBox="0 0 24 24"><path d="M5 5h14v10l-4 4H5zM15 19v-4h4M9 10h6"/></svg>' };
 const pic = i => { const src = i.thumb || i.image; return src ? `<img src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''; };
+const CPI = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></svg>';
+// everything the save said, word for word
+const verbatim = i => [i.transcript, i.slidesText && (i.transcript ? 'Words on the slides\n' : '') + i.slidesText, i.text && (i.transcript || i.slidesText ? 'Article text\n' : '') + i.text].filter(Boolean).join('\n\n');
 function row(i) {
   const title = i.aiTitle || i.title || i.url || 'Untitled', v = isVid(i), tall = isTall(i);
   const proc = i.status === 'processing';
   const state = { error: '<span class="bad">Needs a retry</span>', saved: '<span class="warn">Not filed yet</span>' }[i.status] || '';
   const det = (h, t, k) => t ? `<details class="more"><summary><span>${h}</span>${k ? `<button class="cp" data-a="cp" data-k="${k}" aria-label="Copy ${h.toLowerCase()}"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></svg></button>` : ''}</summary><p class="read">${esc(t)}</p></details>` : '';
-  const pts = (i.takeaways || []).slice(0, 4);
+  const pts = (i.takeaways || []).slice(0, 5);
+  const parts = [i.transcript && ['transcript', 'Transcript'], i.slidesText && ['slidesText', i.slideCount > 1 ? 'Slides' : 'Image text'], i.text && ['text', 'Full text']].filter(Boolean);
+  const verb = parts.length ? { key: parts.length > 1 ? 'all' : parts[0][0], label: 'Transcript', text: verbatim(i) } : { key: '', label: 'Transcript', text: '' };
   const cover = `<button class="cover ${tall ? 'v' : ''}" data-a="open" aria-label="Open original">${pic(i)}${v ? `<span class="play">${GL.play.replace(' class="pl"', '')}</span>` : ''}<span class="src">${esc(i.platform || '')}</span></button>`;
   const lead = i.idea ? `<p class="lead">${esc(i.idea)}</p>` : i.summary ? `<p class="lead">${esc(i.summary)}</p>` : '';
-  const hasCover = i.url && (v || i.thumb || i.image);
+  const hasCover = (i.url && (v || i.thumb || i.image)) || (i.slides && i.thumb);
   return `<li class="${i.used ? 'used' : ''} ${open === i.id ? 'open' : ''} ${selected.has(i.id) ? 'sel' : ''}" data-id="${i.id}">
     <div class="row">
       <input type="checkbox" class="chk" data-a="used" ${i.used ? 'checked' : ''} aria-label="Used">
       <div class="txt" data-a="toggle">
         <span class="t">${hl(title, curQ)}</span>
         ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${hl(i.idea || i.description || i.error || '', curQ)}</span>`}
-        <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.mins && !v ? `<span>${i.mins} min read</span>` : ''}${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.mins && !v ? `<span>${i.mins} min read</span>` : ''}${i.slideCount > 1 ? `<span>${i.slideCount} slides</span>` : ''}${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
       <span class="thumb ${tall ? 'v' : ''}" data-a="toggle">${v ? '' : GL[i.url ? 'doc' : 'note']}${pic(i)}${v ? GL.play : ''}</span>
     </div>
     <div class="detail"><div><div class="dpad">
       ${hasCover && tall ? `<div class="top">${cover}<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}</div></div>` : `${hasCover ? cover : ''}${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}`}
-      ${i.use ? `<div class="use"><h4>How to use it</h4><p>${esc(i.use)}</p></div>` : ''}
-      ${pts.length ? `<ul class="pts">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="tabs" role="tablist"><button class="tab" data-a="tab" data-tab="sum" role="tab">Summary</button><button class="tab" data-a="tab" data-tab="tx" role="tab">${verb.label}</button>${verb.text ? `<button class="cp" data-a="cp" data-k="${verb.key}" aria-label="Copy ${verb.label.toLowerCase()}">${CPI}</button>` : ''}</div>
+      <div class="pane sum">
+        ${i.idea && i.summary ? `<p class="sumtext">${esc(i.summary)}</p>` : ''}
+        ${i.use ? `<div class="use"><h4>How to use it</h4><p>${esc(i.use)}</p></div>` : ''}
+        ${pts.length ? `<div><h4 class="h4">Takeaways</h4><ul class="pts">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+        ${!i.summary && !pts.length ? '<p class="note">Not filed yet, so there is no summary.</p>' : ''}
+      </div>
+      <div class="pane tx">${verb.text ? `<p class="verb">${esc(verb.text)}</p>` : `<p class="note">${esc(i.transcriptNote || 'There is no transcript for this save.')}</p>`}${verb.text && i.transcriptNote ? `<p class="note">${esc(i.transcriptNote)}</p>` : ''}</div>
       ${i.error ? `<p class="note" style="color:var(--red)">${esc(i.error)}</p>` : ''}
-      <div class="acts"><button class="pill clay" data-a="script">Make a draft</button><button class="pill" data-a="askit">Ask</button><button class="pill" data-a="brief">Copy</button><button class="pill sm" data-a="more" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+      <div class="acts"><button class="pill clay" data-a="script">Make a draft</button><button class="pill" data-a="brief">Copy</button><button class="pill sm" data-a="more" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
       <button class="filed" data-a="chcat">${dot(i.category)}<span>${i.catLocked ? 'You filed this under' : 'Filed under'} ${esc(i.category)}${!i.catLocked && i.why ? ': ' + esc(i.why) : ''}. Tap to change.</span></button>
-      <div>${i.idea && i.summary ? det('Summary', i.summary) : ''}${det(i.scriptKind || 'Draft', i.script, 'script')}${det('Transcript', i.transcript, 'transcript')}${det('Article text', i.text && i.text.slice(0, 8000), 'text')}${i.transcriptNote ? `<p class="note" style="margin-top:6px">${esc(i.transcriptNote)}</p>` : ''}</div>
+      <div>${det(i.scriptKind || 'Draft', i.script, 'script')}</div>
       <div class="relslot">${open === i.id ? relHtml(i) : ''}</div>
     </div></div></div></li>`;
 }
-const briefOf = i => [`I saved this ${i.platform || 'link'} and want to use it for my work.`, i.url && `Link: ${i.url}`, `Topic: ${i.about || i.aiTitle || i.title}`, i.idea && `Core idea: ${i.idea}`, i.summary && `Summary: ${i.summary}`, i.takeaways?.length && `Takeaways:\n${i.takeaways.map(t => '- ' + t).join('\n')}`, i.userNote && `My note: ${i.userNote}`, i.transcript && `Transcript:\n${i.transcript}`, '\nHelp me turn this into: '].filter(Boolean).join('\n');
+const briefOf = i => [`I saved this ${i.platform || 'link'} and want to use it for my work.`, i.url && `Link: ${i.url}`, `Topic: ${i.about || i.aiTitle || i.title}`, i.idea && `Core idea: ${i.idea}`, i.summary && `Summary: ${i.summary}`, i.takeaways?.length && `Takeaways:\n${i.takeaways.map(t => '- ' + t).join('\n')}`, i.userNote && `My note: ${i.userNote}`, i.transcript && `Transcript:\n${i.transcript}`, i.slidesText && `Words on the slides:\n${i.slidesText}`, '\nHelp me turn this into: '].filter(Boolean).join('\n');
 const textOf = i => `${i.aiTitle || i.title}\n${i.url || ''}\n\n${i.summary || ''}\n\nIdea: ${i.idea || ''}\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}`;
 const groupBrief = (name, l) => `I am working on: ${name}. Here are ${l.length} saves I want to draw from.\n\n` + l.map((i, n) => `--- Save ${n + 1}: ${i.aiTitle || i.title}\n${i.url || ''}\nIdea: ${i.idea || ''}\nSummary: ${i.summary || ''}\n${(i.takeaways || []).map(t => '- ' + t).join('\n')}${i.userNote ? '\nMy note: ' + i.userNote : ''}`).join('\n\n') + '\n\nHelp me combine these into: ';
 
@@ -744,13 +805,8 @@ $('main').addEventListener('click', async e => {
   if (id0 === 'goTest') return A ? A.testShare() : toast('Open this in the app');
   if (id0 === 'goClear') { filter = 'all'; $('q').value = ''; return render(); }
   if (e.target.closest('#goSort')) { const v = await pick('Sort by', Object.values(SORTS)); if (v) { sortBy = Object.keys(SORTS).find(k => SORTS[k] === v); localStorage.setItem('sort', sortBy); render(); } return; }
-  if (id0 === 'askNew') { chat = []; focus = null; return render(); }
-  if (id0 === 'askCopy') return copy(chat[chat.length - 1].text);
-  if (id0 === 'askFocus') { focus = null; return render(); }
   if (id0 === 'goRetry') { items.filter(i => i.status === 'saved' || i.status === 'error').forEach(enqueue); return; }
   if (id0 === 'newProj') { const n = await askText('Project name'); if (n && !getProjects().includes(n)) { setProjects([...getProjects(), n]); projOpen.add(n); render(); } return; }
-  if (e.target.dataset.sug) return ask(e.target.dataset.sug);
-  if (e.target.dataset.ref) { const it = ctxItems[e.target.dataset.ref - 1]; if (it) { view = 'lib'; filter = 'all'; $('q').value = ''; open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'center' }), 60); } return; }
   const rs = e.target.closest('[data-r]');
   if (rs) { if (rs.dataset.r === 'skip') { nextSkip++; tick(); return render(); } const it = items.find(x => x.id === rs.closest('[data-id]').dataset.id); if (rs.dataset.r === 'used') { it.used = true; await save(it); tick(); return render(); } open = it.id; render(); setTimeout(() => document.querySelector(`li[data-id="${it.id}"]`)?.scrollIntoView({ block: 'center' }), 50); return; }
   const pr = e.target.closest('[data-proj]');
@@ -768,7 +824,8 @@ $('main').addEventListener('click', async e => {
   if (a === 'toggle') { const was = li.classList.contains('open'); document.querySelectorAll('li.open').forEach(x => x.classList.remove('open')); if (!was) { li.querySelector('.relslot').innerHTML = relHtml(it); li.classList.add('open'); } open = was ? null : id; return; }
   if (a === 'used') { it.used = e.target.checked; await save(it); tick(); return render(); }
   if (a === 'tag') { filter = 't:' + e.target.dataset.t; view = 'lib'; window.scrollTo(0, 0); return render(); }
-  if (a === 'cp') { e.preventDefault(); tick(); return copy(it[e.target.closest('[data-k]').dataset.k] || ''); }
+  if (a === 'cp') { e.preventDefault(); tick(); const k = e.target.closest('[data-k]').dataset.k; return copy(k === 'all' ? verbatim(it) : it[k] || ''); }
+  if (a === 'tab') { li.classList.toggle('tx', e.target.dataset.tab === 'tx'); return; }
   if (a === 'chcat') { const c = await pick('File under', cfg().cats); if (c) { it.category = c; it.catLocked = true; await save(it); tick(); render(); } return; }
   if (a === 'more') {
     const M = { 'Open original': 'open', 'Share summary': 'share', [it.pinned ? 'Unpin' : 'Pin']: 'pin', [it.project ? 'Project: ' + it.project : 'Add to project']: 'proj', 'Edit title, tags and note': 'edit', [it.status === 'done' ? 'File again' : 'File now']: 'retry', 'Delete': 'del' };
@@ -777,14 +834,13 @@ $('main').addEventListener('click', async e => {
   }
   if (a === 'pin') { it.pinned = !it.pinned; await save(it); tick(); return render(); }
   if (a === 'rel') { open = e.target.dataset.rid; render(); setTimeout(() => document.querySelector(`li[data-id="${open}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); return; }
-  if (a === 'askit') { focus = it; chat = []; view = 'ask'; window.scrollTo(0, 0); render(); cIn.focus(); return; }
   if (a === 'brief') return copy(briefOf(it));
   if (a === 'script') return makeScript([it], '', it);
   if (a === 'share') return shareOut(textOf(it));
   if (a === 'open') return A ? A.openUrl(it.url) : window.open(it.url);
   if (a === 'edit') return editItem(it);
   if (a === 'proj') return setProject([it]);
-  if (a === 'retry') { it.title = it.title === 'Shared video' ? it.title : ''; it.transcriptNote = ''; it.thumbTried = false; return enqueue(it); }
+  if (a === 'retry') { it.title = /^Shared (video|slides|image)$/.test(it.title) ? it.title : ''; it.transcriptNote = ''; it.thumbTried = false; it.slidesTried = false; return enqueue(it); }
   if (a === 'del') return deleteItems([it]);
 });
 $('filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
@@ -834,32 +890,7 @@ function renderProj() {
   $('main').innerHTML = html;
 }
 
-// --- ask (Claude's words are set in the serif, like the launcher)
-let chat = [], ctxItems = [], focus = null;
-const SUGG = ['What have I saved about writing hooks?', 'Which saves could become a reel for the ashram?', 'What are my unused saves about AI?', 'Summarise what I saved this week'];
-function renderAsk() {
-  if (!items.length) { $('main').innerHTML = `<div class="ask-empty">${sprite('LookingAround', 4)}<h2 class="serif">Nothing to ask about yet</h2><p class="note">Save a few reels or articles first. Then ask things like "what did I save about hooks?"</p></div>`; return; }
-  let html = chat.map(m => m.role === 'me' ? `<div class="say">${esc(m.text)}</div>` : `<div class="claude">${m.text === 'Thinking...' ? sprite('Thinking', 2) : ''}${esc(m.text).replace(/\[(\d+)\]/g, (s, n) => `<button class="ref" data-ref="${n}">${n}</button>`)}</div>`).join('');
-  const busy = chat.length && chat[chat.length - 1].text === 'Thinking...';
-  if (chat.length && !busy) html += `<div class="pills" style="margin-top:4px"><button class="pill" id="askCopy">Copy answer</button><button class="pill" id="askNew">New chat</button></div>`;
-  const FS = ['What is the main technique here?', 'How could I use this for an ashram reel?', 'Give me three hooks based on this'];
-  if (!chat.length) html = `<div class="ask-empty">${sprite('LookingAround', 4)}<h2 class="serif">${focus ? 'Ask about this save' : 'What would you like to find?'}</h2><div class="sug">${(focus ? FS : SUGG).map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
-  if (focus) html = `<button class="chip focuschip" id="askFocus" aria-pressed="true">About: ${esc((focus.aiTitle || focus.title || 'this save').slice(0, 40))}  x</button>` + html;
-  $('main').innerHTML = html; setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
-}
-async function ask(q) {
-  view = 'ask'; chat.push({ role: 'me', text: q }); chat.push({ role: 'ai', text: 'Thinking...' }); render();
-  try {
-    ctxItems = [...items].sort((a, b) => b.savedAt - a.savedAt).slice(0, 120);
-    const lib = ctxItems.map((i, n) => `[${n + 1}] ${i.aiTitle || i.title} | ${i.category} | ${i.used ? 'used' : 'unused'} | saved ${new Date(i.savedAt).toLocaleDateString('en-GB')}${i.project ? ' | project ' + i.project : ''}\nIdea: ${i.idea || ''} Summary: ${(i.summary || i.description || '').slice(0, 280)} Tags: ${(i.tags || []).join(', ')}${i.userNote ? ' Note: ' + i.userNote : ''}`).join('\n');
-    const past = chat.slice(0, -2).slice(-6).map(m => (m.role === 'me' ? 'User: ' : 'You: ') + m.text).join('\n');
-    const f = focus && `THE USER IS ASKING ABOUT THIS ONE SAVE, number [${ctxItems.indexOf(focus) + 1}]:\nTitle: ${focus.aiTitle || focus.title}\nSummary: ${focus.summary || ''}\nIdea: ${focus.idea || ''}\n${(focus.takeaways || []).map(t => '- ' + t).join('\n')}${focus.userNote ? '\nNote: ' + focus.userNote : ''}${focus.transcript ? '\nTranscript: ' + focus.transcript.slice(0, 12000) : ''}${focus.text ? '\nArticle: ' + focus.text.slice(0, 8000) : ''}`;
-    chat[chat.length - 1].text = (await claudeRaw(`You answer questions about the user's saved library of Instagram reels and articles. Use only the library below. Cite saves by their number in square brackets, like [3]. If the library does not cover the question, say so plainly. ${RULES} Keep answers short and practical.\n\nLIBRARY:\n${lib}${f ? '\n\n' + f : ''}${past ? '\n\nEARLIER IN THIS CHAT:\n' + past : ''}\n\nQUESTION: ${q}`, 900)).trim();
-  } catch (e) { chat[chat.length - 1].text = e.message; }
-  render();
-}
-
-// --- message box: a link saves it, anything else is a question
+// --- message box: a link saves it, any other text is kept as a note
 const cIn = $('cIn');
 const sync = () => { cIn.style.height = 'auto'; cIn.style.height = Math.min(cIn.scrollHeight, 130) + 'px'; $('bSend').disabled = !cIn.value.trim(); };
 cIn.oninput = sync;
@@ -869,7 +900,7 @@ async function send() {
   const urls = [...new Set((t.match(/https?:\/\/[^\s]+/g) || []))];
   if (urls.length > 1) { view = 'lib'; const before = items.length; for (const u of urls) await addItem({ url: u }); const n = items.length - before; snack(n ? `Saved ${n} ${n === 1 ? 'link' : 'links'}. Filing now.` : 'Those are already saved.'); }
   else if (urls.length) { const url = urls[0], note = t.replace(url, '').trim(); view = 'lib'; await addItem({ url, note }); snack('Saved. Filing now.'); }
-  else ask(t);
+  else { view = 'lib'; await addItem({ url: '', note: t }); snack('Saved as a note. Filing now.'); }
 }
 $('bSend').onclick = send;
 $('bPlus').onclick = async () => {

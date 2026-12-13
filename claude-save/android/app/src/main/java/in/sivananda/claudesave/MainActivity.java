@@ -123,24 +123,43 @@ public class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void handle(Intent i) {
-        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        if (i == null) return;
+        boolean many = Intent.ACTION_SEND_MULTIPLE.equals(i.getAction());
+        if (!many && !Intent.ACTION_SEND.equals(i.getAction())) return;
         try {
             JSONObject o = new JSONObject();
             o.put("text", i.getStringExtra(Intent.EXTRA_TEXT));
             o.put("subject", i.getStringExtra(Intent.EXTRA_SUBJECT));
-            Uri u = Build.VERSION.SDK_INT >= 33
-                    ? i.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
-                    : (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM);
-            if (u != null) {
+            java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+            if (many) {
+                java.util.ArrayList<Uri> l = Build.VERSION.SDK_INT >= 33
+                        ? i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class)
+                        : i.<Uri>getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (l != null) uris.addAll(l);
+            } else {
+                Uri u = Build.VERSION.SDK_INT >= 33
+                        ? i.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                        : (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (u != null) uris.add(u);
+            }
+            org.json.JSONArray images = new org.json.JSONArray();
+            int n = 0;
+            for (Uri u : uris) {
+                if (n >= 12) break;
                 String mime = getContentResolver().getType(u);
                 if (mime == null) mime = i.getType();
-                File out = new File(filesDir, "shared_" + System.currentTimeMillis() + ext(mime));
+                File out = new File(filesDir, "shared_" + System.currentTimeMillis() + "_" + (n++) + ext(mime));
                 try (InputStream in = getContentResolver().openInputStream(u); OutputStream os = new FileOutputStream(out)) {
                     pipe(in, os, MAX_MEDIA);
                 }
-                o.put("file", out.getName());
-                o.put("mime", mime);
+                if (mime != null && mime.startsWith("image/")) {
+                    images.put(out.getName());
+                } else if (!o.has("file")) {
+                    o.put("file", out.getName());
+                    o.put("mime", mime);
+                }
             }
+            if (images.length() > 0) o.put("images", images);
             pendingShare = o.toString();
         } catch (Exception e) {
             pendingShare = "";
@@ -149,6 +168,7 @@ public class MainActivity extends Activity {
 
     private static String ext(String mime) {
         if (mime == null) return ".mp4";
+        if (mime.startsWith("image/")) return mime.contains("png") ? ".png" : mime.contains("webp") ? ".webp" : ".jpg";
         if (mime.contains("webm")) return ".webm";
         if (mime.contains("quicktime")) return ".mov";
         if (mime.startsWith("audio/")) return mime.contains("mpeg") ? ".mp3" : mime.contains("ogg") ? ".ogg" : ".m4a";
@@ -177,7 +197,9 @@ public class MainActivity extends Activity {
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", ua);
-        c.setRequestProperty("Accept-Language", "en");
+        c.setRequestProperty("Accept-Language", "en-GB,en;q=0.9");
+        c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        c.setRequestProperty("Upgrade-Insecure-Requests", "1");
         return c;
     }
 
@@ -207,6 +229,58 @@ public class MainActivity extends Activity {
                     reply(id, false, String.valueOf(e.getMessage()));
                 }
             }).start();
+        }
+
+        // Some sites refuse plain requests (403). A hidden browser view loads the page the way Chrome would.
+        @JavascriptInterface
+        public void fetchRendered(final int id, final String url) {
+            runOnUiThread(() -> {
+                final WebView w = new WebView(MainActivity.this);
+                final boolean[] done = {false};
+                final int[] tries = {0};
+                final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+                final Runnable[] grab = new Runnable[1];
+                final Runnable fail = () -> {
+                    if (done[0]) return;
+                    done[0] = true;
+                    w.destroy();
+                    reply(id, false, "The page did not open");
+                };
+                grab[0] = () -> {
+                    if (done[0]) return;
+                    w.evaluateJavascript("(function(){return document.title+'\\n'+document.documentElement.outerHTML})()", v -> {
+                        if (done[0]) return;
+                        String html = "";
+                        try { html = String.valueOf(new org.json.JSONTokener(v).nextValue()); } catch (Exception e) { }
+                        String head = html.length() > 300 ? html.substring(0, 300) : html;
+                        boolean waiting = head.contains("Just a moment") || head.contains("Checking your browser") || html.length() < 2000;
+                        if (waiting && tries[0]++ < 5) { h.postDelayed(grab[0], 2500); return; }
+                        done[0] = true;
+                        w.destroy();
+                        if (waiting) reply(id, false, "The site blocked the app");
+                        else reply(id, true, html.length() > 3000000 ? html.substring(0, 3000000) : html);
+                    });
+                };
+                WebSettings ws = w.getSettings();
+                ws.setJavaScriptEnabled(true);
+                ws.setDomStorageEnabled(true);
+                ws.setLoadsImagesAutomatically(false);
+                ws.setMediaPlaybackRequiresUserGesture(true);
+                w.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String u) {
+                        h.removeCallbacks(grab[0]);
+                        h.postDelayed(grab[0], 1500);
+                    }
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
+                        String sc = r.getUrl().getScheme();
+                        return sc == null || !(sc.equals("http") || sc.equals("https"));
+                    }
+                });
+                h.postDelayed(fail, 30000);
+                w.loadUrl(url);
+            });
         }
 
         @JavascriptInterface
