@@ -106,7 +106,7 @@ li.used .t{color:var(--t3);text-decoration:line-through;text-decoration-color:va
 .thumb img,.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .thumb .gl{width:20px;height:20px;fill:none;stroke:var(--t3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .thumb .pl{position:absolute;left:5px;bottom:5px;width:14px;height:14px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
-.thumb.v::after,.cover.v::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.45));pointer-events:none}
+.thumb::after,.cover::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.45));pointer-events:none}
 .thumb .pl{z-index:1}
 .top{display:flex;gap:16px;align-items:flex-start}
 .cover{position:relative;border:0;padding:0;background:var(--elev);border-radius:14px;overflow:hidden;flex:none;display:grid;place-items:center;width:100%;aspect-ratio:16/9}
@@ -314,7 +314,7 @@ const cfg = () => ({ claudeKey: '', claudeModel: 'claude-haiku-5-5', key: '', mo
 const saveCfg = c => localStorage.setItem('cfg', JSON.stringify(c));
 const getProjects = () => JSON.parse(localStorage.getItem('projects') || '[]');
 const setProjects = p => localStorage.setItem('projects', JSON.stringify(p));
-const findUrl = (...p) => (p.join(' ').match(/https?:\/\/[^\s]+/) || [])[0] || '';
+const findUrl = (...p) => ((p.join(' ').match(/https?:\/\/[^\s<>"]+/) || [])[0] || '').replace(/[).,;'!]+$/, '');
 const tick = () => { try { A && A.haptic && A.haptic(); } catch (e) {} };
 const TINTS = ['#e3a88f', '#a9c7b4', '#afbbd6', '#d9c08a', '#c9a9c9'];
 const tint = c => { const i = cfg().cats.indexOf(c); return i < 0 ? '#7D7B74' : TINTS[i % TINTS.length]; };
@@ -364,7 +364,7 @@ const clawd = (cls = '') => `<svg class="clawd ${cls}" viewBox="0 0 24 16" shape
 function normUrl(u) {
   try {
     const x = new URL(u);
-    ['igsh', 'igshid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'si', 'feature', 'ref', 'img_index'].forEach(k => x.searchParams.delete(k));
+    ['igsh', 'igshid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'si', 'feature', 'ref', 'img_index', 'CMP', 'pp', 'utm_id', 'gclid', 'share', 'app'].forEach(k => x.searchParams.delete(k));
     return x.origin.toLowerCase() + x.pathname.replace(/\/+$/, '') + x.search;
   } catch (e) { return u; }
 }
@@ -452,21 +452,43 @@ async function gemini(parts) {
 }
 
 // ================= pipeline =================
+const ytId = u => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/) || [])[1] || '';
 async function extract(item) {
-  const ig = /instagram\.com/.test(item.url);
-  const html = await nat('fetchText', item.url, ig ? IG_UA : WEB_UA);
+  const ig = /instagram\.com/.test(item.url), yt = ytId(item.url), host = new URL(item.url).hostname.replace(/^(www|m|amp)\./, '');
+  item.platform = ig ? 'Instagram' : yt ? 'YouTube' : host;
+  if (yt) { // YouTube gives title, channel and cover through its public oEmbed, which works when the page itself asks for consent
+    try { const o = JSON.parse(await nat('fetchText', 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + yt), WEB_UA)); item.title = o.title || ''; item.author = o.author_name || ''; } catch (e) {}
+    item.image = `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`; item.short = /\/shorts\//.test(item.url);
+  }
+  let html = '';
+  try { html = await nat('fetchText', item.url, ig ? IG_UA : WEB_UA); } catch (e) { if (!item.title) item.title = item.hint || ''; if (!item.title) throw e; item.transcriptNote = 'The page did not open for the app, so only the shared title was used.'; return; }
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const m = p => (doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`) || {}).content || '';
-  item.platform = ig ? 'Instagram' : /youtu/.test(item.url) ? 'YouTube' : (m('og:site_name') || new URL(item.url).hostname.replace(/^www\./, ''));
-  item.title = m('og:title') || doc.title || '';
+  if (!ig && !yt && m('og:site_name')) item.platform = m('og:site_name');
+  item.title = item.title || m('og:title') || doc.title || item.hint || '';
   item.description = m('og:description') || m('description');
-  item.image = m('og:image'); item.videoUrl = m('og:video:secure_url') || m('og:video');
+  item.image = item.image || m('og:image'); if (!yt) item.videoUrl = m('og:video:secure_url') || m('og:video');
+  item.author = item.author || m('author') || m('article:author');
+  if (yt) { // captions, when YouTube hands them over, cost nothing and need no Gemini key
+    try {
+      const tracks = JSON.parse('[' + (html.match(/"captionTracks":\[(.*?)\]/) || [, ''])[1] + ']');
+      const tr = tracks.find(t => /^en/.test(t.languageCode) && t.kind !== 'asr') || tracks.find(t => /^en/.test(t.languageCode)) || tracks[0];
+      if (tr) { const x = new DOMParser().parseFromString(await nat('fetchText', tr.baseUrl, WEB_UA), 'text/html'); const t = [...x.querySelectorAll('text,p')].map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim(); if (t.length > 40) item.transcript = t.slice(0, 60000); }
+    } catch (e) {}
+    return;
+  }
   if (!ig) {
-    doc.querySelectorAll('script,style,nav,footer,header,aside,noscript').forEach(n => n.remove());
-    item.text = ((doc.querySelector('article') || doc.body).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20000);
+    let body = '';
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(n => { try { const walk = o => { if (!o || typeof o !== 'object') return; if (typeof o.articleBody === 'string' && o.articleBody.length > body.length) body = o.articleBody; Object.values(o).forEach(walk); }; walk(JSON.parse(n.textContent)); } catch (e) {} });
+    doc.querySelectorAll('script,style,nav,footer,header,aside,noscript,form,figure,svg,button').forEach(n => n.remove());
+    const main = doc.querySelector('article') || doc.querySelector('[itemprop="articleBody"]') || doc.querySelector('main') || doc.body;
+    const paras = [...main.querySelectorAll('p')].map(n => n.textContent.trim()).filter(t => t.length > 40).join('\n\n');
+    item.text = (body.length > paras.length ? body : paras.length > 200 ? paras : (main.textContent || '').replace(/\s+/g, ' ').trim()).slice(0, 20000);
+    if (item.text) item.mins = Math.max(1, Math.round(item.text.split(/\s+/).length / 220));
   }
 }
 async function mediaPart(item) {
+  if (ytId(item.url)) return { file_data: { file_uri: 'https://www.youtube.com/watch?v=' + ytId(item.url) } };
   let name, mime;
   if (item.localFile) { name = item.localFile; mime = item.localMime; }
   else if (item.videoUrl) { try { const r = JSON.parse(await nat('download', item.videoUrl)); name = r.name; mime = r.mime; } catch (e) { item.transcriptNote = 'Instagram did not allow the video download. Share the video file itself to get a transcript.'; return null; } }
@@ -488,6 +510,7 @@ function catGuide(c) {
 }
 const matchCat = (v, c) => c.cats.find(x => x.toLowerCase() === String(v || '').trim().toLowerCase()) || null;
 const isVid = i => !!i.localFile || /instagram\.com|youtu|tiktok\.com|vimeo\.com/.test(i.url || '');
+const isTall = i => !!i.localFile || i.short || /instagram\.com|tiktok\.com|\/shorts\//.test(i.url || '');
 function shrink(src, w, h) { const k = Math.min(1, 360 / w), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.78); }
 // Instagram cover links expire, so keep a small copy of the cover with the save
 async function keepThumb(item) {
@@ -519,12 +542,12 @@ async function process(item) {
     if (!item.transcript && isVid(item)) {
       if (c.key) {
         step(item, 'Getting the audio'); const media = await mediaPart(item);
-        if (media) { step(item, 'Listening'); item.transcript = (await gemini([media, { text: 'Transcribe the speech in this media verbatim with no timestamps. Return JSON: {"transcript": "..."}. Use an empty string if there is no speech.' }])).transcript || ''; }
+        if (media) { step(item, 'Listening'); try { item.transcript = (await gemini([media, { text: 'Transcribe the speech in this media verbatim with no timestamps. Return JSON: {"transcript": "..."}. Use an empty string if there is no speech.' }])).transcript || ''; } catch (e) { item.transcriptNote = 'No transcript this time: ' + e.message + ' The title and description were used instead.'; } }
       } else item.transcriptNote = 'Add a free Gemini key in Settings to get video transcripts.';
     }
     step(item, 'Writing it up');
-    const src = [`URL: ${item.url || 'none'}`, item.title && `Title: ${item.title}`, item.description && `Caption or description: ${item.description}`, item.userNote && `My note: ${item.userNote}`, item.transcript && `Transcript:\n${item.transcript.slice(0, 30000)}`, item.text && `Article text:\n${item.text}`].filter(Boolean).join('\n\n');
-    const prompt = `You file saved content for the media lead of a yoga ashram. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
+    const src = [`URL: ${item.url || 'none'}`, item.title && `Title: ${item.title}`, item.platform && `Source: ${item.platform}${item.author ? ', by ' + item.author : ''}`, item.description && `Caption or description: ${item.description}`, item.userNote && `My note: ${item.userNote}`, item.transcript && `Transcript:\n${item.transcript.slice(0, 30000)}`, item.text && `Article text:\n${item.text}`].filter(Boolean).join('\n\n');
+    const prompt = `You file saved content for the media lead of a yoga ashram. They save Instagram reels, YouTube videos and articles from news apps and the web. They mostly save material about using AI better, writing scripts, editing video, templates for ashram videos, and articles worth keeping.
 Return JSON with these keys:
 - title: a clean title, max 10 words.
 - summary: 2 to 3 plain sentences on what this is.
@@ -549,11 +572,11 @@ ${src}`;
   }
   await save(item); if (shown === item.id) setSheet(item); render();
 }
-async function addItem({ url, note = '', file }) {
+async function addItem({ url, note = '', file, hint = '' }) {
   url = url ? normUrl(url) : url;
   const existing = url && items.find(i => i.url === url);
   if (existing) { snack('Already saved. Opening it.'); view = 'lib'; filter = 'all'; open = existing.id; render(); return existing; }
-  const item = { id: crypto.randomUUID(), url, userNote: note, savedAt: Date.now(), status: 'saved', category: 'Unsorted', tags: [], used: false, pinned: false, title: file ? 'Shared video' : '', localFile: file?.name, localMime: file?.mime };
+  const item = { id: crypto.randomUUID(), url, userNote: note, savedAt: Date.now(), hint, status: 'saved', category: 'Unsorted', tags: [], used: false, pinned: false, title: file ? 'Shared video' : '', localFile: file?.name, localMime: file?.mime };
   items.unshift(item); await save(item); render(); enqueue(item); return item;
 }
 
@@ -564,7 +587,8 @@ window.onShare = async () => {
   const s = JSON.parse(raw), url = findUrl(s.text, s.subject);
   const note = url ? '' : [s.subject, s.text].filter(Boolean).join('\n');
   if (!url && !s.file && !note) return;
-  const item = await addItem({ url, note, file: s.file ? { name: s.file, mime: s.mime } : null });
+  const hint = url ? [s.subject, (s.text || '').replace(/https?:\/\/\S+/g, '')].map(x => (x || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length)[0] || '' : '';
+  const item = await addItem({ url, note, hint: hint.slice(0, 200), file: s.file ? { name: s.file, mime: s.mime } : null });
   shown = item.id; setSheet(item); $('shNote').value = ''; $('sheet').classList.add('on'); tick();
 };
 function setSheet(item) {
@@ -654,12 +678,12 @@ const relHtml = i => { const r = related(i); return r.length ? `<div class="note
 const GL = { play: '<svg class="pl" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>', doc: '<svg class="gl" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg>', vid: '<svg class="gl" viewBox="0 0 24 24"><path d="M9 7.5v9l8-4.5z"/></svg>', note: '<svg class="gl" viewBox="0 0 24 24"><path d="M5 5h14v10l-4 4H5zM15 19v-4h4M9 10h6"/></svg>' };
 const pic = i => { const src = i.thumb || i.image; return src ? `<img src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()" alt="">` : ''; };
 function row(i) {
-  const title = i.aiTitle || i.title || i.url || 'Untitled', v = isVid(i);
+  const title = i.aiTitle || i.title || i.url || 'Untitled', v = isVid(i), tall = isTall(i);
   const proc = i.status === 'processing';
   const state = { error: '<span class="bad">Needs a retry</span>', saved: '<span class="warn">Not filed yet</span>' }[i.status] || '';
   const det = (h, t, k) => t ? `<details class="more"><summary><span>${h}</span>${k ? `<button class="cp" data-a="cp" data-k="${k}" aria-label="Copy ${h.toLowerCase()}"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></svg></button>` : ''}</summary><p class="read">${esc(t)}</p></details>` : '';
   const pts = (i.takeaways || []).slice(0, 4);
-  const cover = `<button class="cover ${v ? 'v' : ''}" data-a="open" aria-label="Open original">${pic(i)}${v ? `<span class="play">${GL.play.replace(' class="pl"', '')}</span>` : ''}<span class="src">${esc(i.platform || '')}</span></button>`;
+  const cover = `<button class="cover ${tall ? 'v' : ''}" data-a="open" aria-label="Open original">${pic(i)}${v ? `<span class="play">${GL.play.replace(' class="pl"', '')}</span>` : ''}<span class="src">${esc(i.platform || '')}</span></button>`;
   const lead = i.idea ? `<p class="lead">${esc(i.idea)}</p>` : i.summary ? `<p class="lead">${esc(i.summary)}</p>` : '';
   const hasCover = i.url && (v || i.thumb || i.image);
   return `<li class="${i.used ? 'used' : ''} ${open === i.id ? 'open' : ''} ${selected.has(i.id) ? 'sel' : ''}" data-id="${i.id}">
@@ -668,12 +692,12 @@ function row(i) {
       <div class="txt" data-a="toggle">
         <span class="t">${hl(title, curQ)}</span>
         ${proc ? `<span class="meta"><span class="clay">${esc(i.step || 'Working')}...</span></span><span class="skel"><i></i><i></i></span>` : `<span class="d">${hl(i.idea || i.description || i.error || '', curQ)}</span>`}
-        <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <div class="meta">${i.pinned ? '<span class="clay">Pinned</span>' : ''}<span>${esc(i.platform || (i.url ? 'Link' : 'Note'))}</span><span>${ago(i.savedAt)}</span>${i.mins && !v ? `<span>${i.mins} min read</span>` : ''}${i.project ? `<span>${esc(i.project)}</span>` : ''}${state}${(i.tags || []).slice(0, 2).map(t => `<button class="tg" data-a="tag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
-      <span class="thumb ${v ? 'v' : ''}" data-a="toggle">${v ? '' : GL[i.url ? 'doc' : 'note']}${pic(i)}${v ? GL.play : ''}</span>
+      <span class="thumb ${tall ? 'v' : ''}" data-a="toggle">${v ? '' : GL[i.url ? 'doc' : 'note']}${pic(i)}${v ? GL.play : ''}</span>
     </div>
     <div class="detail"><div><div class="dpad">
-      ${hasCover && v ? `<div class="top">${cover}<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}</div></div>` : `${hasCover ? cover : ''}${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}`}
+      ${hasCover && tall ? `<div class="top">${cover}<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}</div></div>` : `${hasCover ? cover : ''}${lead}${i.userNote ? `<p class="note">Your note: ${esc(i.userNote)}</p>` : ''}`}
       ${i.use ? `<div class="use"><h4>How to use it</h4><p>${esc(i.use)}</p></div>` : ''}
       ${pts.length ? `<ul class="pts">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${i.error ? `<p class="note" style="color:var(--red)">${esc(i.error)}</p>` : ''}
