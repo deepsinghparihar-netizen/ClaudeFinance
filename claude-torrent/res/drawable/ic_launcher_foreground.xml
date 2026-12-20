@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A cloud in ivory with a clay arrow pointing down, inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F4F3EE"
+        android:pathData="M39,62 a10.5,10.5 0 0 1 0,-21 a15.5,15.5 0 0 1 29.6,-3.4 a12.3,12.3 0 0 1 0.9,24.4 Z" />
+    <path android:strokeColor="#1C1B19" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,47 L54,74 M44.5,65 L54,74.5 L63.5,65" />
+    <path android:strokeColor="#D97757" android:strokeWidth="4.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,47 L54,74 M44.5,65 L54,74.5 L63.5,65" />
+</vector>
