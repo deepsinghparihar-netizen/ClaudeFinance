@@ -51,6 +51,8 @@ final class Engine {
     private final Handler main = new Handler(Looper.getMainLooper());
     volatile Runnable listener;      // the screen, when it is showing
     boolean serviceRunning;
+    volatile boolean portMapped;
+    private volatile long mappedAt;
     private boolean savePending;
 
     private Engine(Context c) {
@@ -89,6 +91,25 @@ final class Engine {
     void applySettings() {
         Config.share = share();
         Config.uploadLimit = uploadLimitKb() * 1024;
+        Config.downloadLimit = prefs.getInt("downloadLimit", 0) * 1024;
+        Config.pex = prefs.getBoolean("pex", true);
+        Dht.enabled = prefs.getBoolean("dht", true);
+        final boolean incoming = prefs.getBoolean("incoming", true);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                if (!incoming) {
+                    Listener.stop();
+                    portMapped = false;
+                    return;
+                }
+                int port = Listener.start(Config.PORT);
+                // Ask the router at most every half hour: its answer can take seconds.
+                if (port > 0 && System.currentTimeMillis() - mappedAt > 1800000) {
+                    mappedAt = System.currentTimeMillis();
+                    portMapped = Upnp.map(port, "Claude Torrent");
+                }
+            }
+        }, "listen-setup").start();
         List<String> list = new ArrayList<>();
         for (String line : trackerText().split("\n")) {
             line = line.trim();
@@ -174,6 +195,7 @@ final class Engine {
                             it.d.selected = b;
                         }
                     }
+                    it.d.sequential = o.optBoolean("sequential", false);
                     it.d.wantedBytes = o.optLong("wanted", it.d.wantedBytes);
                     it.d.doneBytes = o.optLong("done", 0);
                     if (state.equals("finished")) {
@@ -217,6 +239,7 @@ final class Engine {
                 o.put("state", it.d.state == Download.FINISHED ? "finished" : it.want ? "run" : "paused");
                 o.put("wanted", it.d.wantedBytes);
                 o.put("done", it.d.doneBytes);
+                o.put("sequential", it.d.sequential);
                 if (it.d.isDirect()) {
                     o.put("url", it.d.directUrl);
                     o.put("size", it.d.meta.totalSize);

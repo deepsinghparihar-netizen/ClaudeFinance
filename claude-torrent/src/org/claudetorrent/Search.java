@@ -85,6 +85,8 @@ public final class Search {
     public static final Map<String, Status> STATUS = new ConcurrentHashMap<>();
     /** Names of sources the user has switched off. They are never asked. */
     public static final java.util.Set<String> OFF = ConcurrentHashMap.newKeySet();
+    /** Names of built-in sources and release pages the user has removed. They are neither shown nor asked. */
+    public static final java.util.Set<String> REMOVED = ConcurrentHashMap.newKeySet();
     private static final ExecutorService POOL = Executors.newFixedThreadPool(8);
     private static final ExecutorService HEALTH = Executors.newCachedThreadPool();
 
@@ -109,6 +111,7 @@ public final class Search {
     public static void checkSources() {
         List<Future<?>> jobs = new ArrayList<>();
         for (final Provider p : PROVIDERS) {
+            if (REMOVED.contains(p.name())) continue;
             jobs.add(POOL.submit(new Runnable() {
                 @Override public void run() {
                     Status s = status(p.name());
@@ -143,7 +146,7 @@ public final class Search {
         }
     }
 
-    static String plain(Throwable e) {
+    public static String plain(Throwable e) {
         if (e instanceof SocketTimeoutException) return "Did not answer in time";
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException) return "Could not be reached";
         if (e instanceof javax.net.ssl.SSLException) return "Secure connection failed";
@@ -157,7 +160,7 @@ public final class Search {
         Map<Provider, Future<List<Result>>> jobs = new LinkedHashMap<>();
         long now = System.currentTimeMillis();
         for (final Provider p : PROVIDERS) {
-            if (!p.covers(type) || OFF.contains(p.name())) continue;
+            if (!p.covers(type) || OFF.contains(p.name()) || REMOVED.contains(p.name())) continue;
             Status s = status(p.name());
             if (!s.active && now < s.restUntil) continue;
             out.asked++;
@@ -227,12 +230,20 @@ public final class Search {
         return r.checked ? "Unknown" : "Checking";
     }
 
-    public static void sort(List<Result> list, final boolean bySize) {
+    public static final String[] SORTS = {"Most downloaded", "Largest", "Most seeds", "A to Z"};
+
+    /** mode is an index into SORTS. */
+    public static void sort(List<Result> list, final int mode) {
         Collections.sort(list, new Comparator<Result>() {
             @Override public int compare(Result a, Result b) {
+                if (mode == 1) return Long.compare(b.size, a.size);
+                if (mode == 2) {
+                    int c = Integer.compare(b.seeds, a.seeds);
+                    return c != 0 ? c : Integer.compare(rank(b), rank(a));
+                }
+                if (mode == 3) return String.valueOf(a.title).compareToIgnoreCase(String.valueOf(b.title));
                 int c = Integer.compare(rank(b), rank(a));
-                if (c != 0) return c;
-                return bySize ? Long.compare(b.size, a.size) : Long.compare(b.downloads, a.downloads);
+                return c != 0 ? c : Long.compare(b.downloads, a.downloads);
             }
         });
     }
@@ -391,6 +402,11 @@ public final class Search {
 
     // ---------- sources the user adds ----------
 
+    /** Runs one search against an address the user is about to add, and returns how many links came back. */
+    public static int testCustom(String template, String word) throws IOException {
+        return new Custom("test", template).search(word, ALL).size();
+    }
+
     /** Replaces the user's own sources. Each entry is {name, address with %s where the search words go}. */
     public static void setCustom(List<String[]> list) {
         for (Provider p : PROVIDERS) if (p instanceof Custom) PROVIDERS.remove(p);
@@ -469,7 +485,72 @@ public final class Search {
                 r.title = t;
                 out.add(r);
             }
+            if (out.isEmpty()) follow(page, address, query, out);
             return out;
+        }
+
+        private static final Pattern ANCHOR = Pattern.compile("<a\\s[^>]*href=[\"']([^\"'#<>\\s]+)[\"'][^>]*>(.*?)</a>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+        /**
+         * For sites that keep the link on each result's own page: opens up to ten links on the same site
+         * whose text contains a search word, and takes the first magnet or .torrent link from each.
+         */
+        private void follow(String page, String address, String query, final List<Result> out) {
+            String[] words = query.toLowerCase().split("\\s+");
+            final java.util.LinkedHashMap<String, String> pages = new java.util.LinkedHashMap<>();
+            String host;
+            try {
+                host = new java.net.URL(address).getHost();
+            } catch (Exception e) {
+                return;
+            }
+            Matcher m = ANCHOR.matcher(page);
+            while (m.find() && pages.size() < 10) {
+                String text = unescape(TAG.matcher(m.group(2)).replaceAll(" ")).replaceAll("\\s+", " ").trim();
+                if (text.length() < 4) continue;
+                boolean match = false;
+                for (String w : words) if (w.length() > 1 && text.toLowerCase().contains(w)) match = true;
+                if (!match) continue;
+                try {
+                    java.net.URL u = new java.net.URL(new java.net.URL(address), unescape(m.group(1)));
+                    if (!u.getHost().equals(host) || !u.getProtocol().startsWith("http")) continue;
+                    if (!pages.containsKey(u.toString())) pages.put(u.toString(), text);
+                } catch (Exception e) {
+                    // not a usable link
+                }
+            }
+            List<Future<Result>> jobs = new ArrayList<>();
+            for (final Map.Entry<String, String> e : pages.entrySet()) {
+                jobs.add(HEALTH.submit(new java.util.concurrent.Callable<Result>() {
+                    @Override public Result call() throws Exception {
+                        String sub = text(e.getKey(), 8000, DAY);
+                        Result r = new Result();
+                        r.source = name;
+                        r.title = e.getValue();
+                        Matcher mm = MAGNET.matcher(sub);
+                        if (mm.find()) {
+                            r.magnet = unescape(mm.group());
+                            Magnet.parse(r.magnet);
+                            return r;
+                        }
+                        Matcher tm = TORRENT.matcher(sub);
+                        if (tm.find()) {
+                            r.torrentUrl = new java.net.URL(new java.net.URL(e.getKey()), unescape(tm.group(1))).toString();
+                            return r;
+                        }
+                        return null;
+                    }
+                }));
+            }
+            long deadline = System.currentTimeMillis() + 10000;
+            for (Future<Result> j : jobs) {
+                try {
+                    Result r = j.get(Math.max(1, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
+                    if (r != null) out.add(r);
+                } catch (Exception e) {
+                    j.cancel(true);
+                }
+            }
         }
 
         /** In a feed, the item's own title. Otherwise nothing: the magnet's name or the file name is used. */
@@ -551,6 +632,7 @@ public final class Search {
             IOException last = null;
             int good = 0;
             for (String[] page : Sources.RELEASE_PAGES) {
+                if (REMOVED.contains(page[0])) continue;
                 Status s = status(page[0]);
                 try {
                     text(page[2], 8000, 0);
@@ -572,6 +654,7 @@ public final class Search {
             List<Future<?>> jobs = new ArrayList<>();
             long now = System.currentTimeMillis();
             for (final String[] page : Sources.RELEASE_PAGES) {
+                if (REMOVED.contains(page[0])) continue;
                 // Only read pages whose name could match, and skip pages that are resting.
                 boolean hit = false;
                 for (String w : words) if ((page[0] + " " + page[1]).toLowerCase().contains(w)) hit = true;

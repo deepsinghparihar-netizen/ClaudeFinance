@@ -28,7 +28,7 @@ final class Peer implements Runnable {
     private static final byte[] PROTOCOL = "BitTorrent protocol".getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] POISON = new byte[0];
     private static final int MAX_MESSAGE = (1 << 20) + 64;
-    private static final int OUR_UT_METADATA = 1;
+    private static final int OUR_UT_METADATA = 1, OUR_UT_PEX = 2;
 
     final Download d;
     final InetSocketAddress addr;
@@ -50,15 +50,27 @@ final class Peer implements Runnable {
     int metaCursor;
     boolean metaRejected;
 
+    private byte[] theirHandshake;   // set when the other side connected to us
+
     Peer(Download d, InetSocketAddress addr) {
         this.d = d;
         this.addr = addr;
     }
 
+    /** A peer that connected to us. Its 68-byte handshake has already been read from the socket. */
+    Peer(Download d, Socket accepted, byte[] theirHandshake) {
+        this.d = d;
+        this.addr = (InetSocketAddress) accepted.getRemoteSocketAddress();
+        this.sock = accepted;
+        this.theirHandshake = theirHandshake;
+    }
+
     @Override public void run() {
         try {
-            sock = new Socket();
-            sock.connect(addr, 8000);
+            if (sock == null) {
+                sock = new Socket();
+                sock.connect(addr, 8000);
+            }
             sock.setSoTimeout(20000);
             sock.setTcpNoDelay(true);
             OutputStream rawOut = sock.getOutputStream();
@@ -71,8 +83,11 @@ final class Peer implements Runnable {
             rawOut.write(hs.array());
             rawOut.flush();
 
-            byte[] their = new byte[68];
-            in.readFully(their);
+            byte[] their = theirHandshake;
+            if (their == null) {
+                their = new byte[68];
+                in.readFully(their);
+            }
             if (their[0] != 19 || !Arrays.equals(Arrays.copyOfRange(their, 1, 20), PROTOCOL)) throw new IOException("Not a BitTorrent peer");
             if (!Arrays.equals(Arrays.copyOfRange(their, 28, 48), d.infoHash)) throw new IOException("Wrong torrent");
             if (Arrays.equals(Arrays.copyOfRange(their, 48, 68), d.peerId)) throw new IOException("Connected to ourselves");
@@ -140,6 +155,7 @@ final class Peer implements Runnable {
             case PIECE:
                 if (body.length < 9 || body.length - 9 > Config.BLOCK) throw new IOException("Bad piece");
                 d.onBlock(this, b.getInt(), b.getInt(), body, 9, body.length - 9);
+                Config.pauseForLimit(body.length - 9);
                 break;
             case EXTENDED:
                 if (body.length < 2) throw new IOException("Bad extended message");
@@ -156,8 +172,10 @@ final class Peer implements Runnable {
         Map<String, Object> m = new HashMap<>();
         Map<String, Object> ids = new HashMap<>();
         ids.put("ut_metadata", (long) OUR_UT_METADATA);
+        if (Config.pex && !d.isPrivate()) ids.put("ut_pex", (long) OUR_UT_PEX);
+        if (Config.listenPort > 0) m.put("p", (long) Config.listenPort);
         m.put("m", ids);
-        m.put("v", "Claude Torrent 1.0");
+        m.put("v", "Claude Torrent 1.2");
         m.put("reqq", 250L);
         Meta meta = d.meta;
         if (meta != null && meta.infoBytes != null) m.put("metadata_size", (long) meta.infoBytes.length);
@@ -182,6 +200,17 @@ final class Peer implements Runnable {
             if (ids instanceof Map) utMetadata = (int) Bencode.num(((Map<String, Object>) ids).get("ut_metadata"), 0);
             metaSize = (int) Bencode.num(m.get("metadata_size"), 0);
             if (utMetadata > 0 && metaSize > 0 && d.metaOffer(this, metaSize)) requestMeta();
+            return;
+        }
+        if (extId == OUR_UT_PEX) {
+            // Peer exchange (BEP 11): the peer lists other peers it is connected to.
+            Object added = m.get("added");
+            if (Config.pex && !d.isPrivate() && added instanceof byte[]) {
+                java.util.List<InetSocketAddress> list = new ArrayList<>();
+                byte[] a = (byte[]) added;
+                Tracker.compactPeers(a.length > 300 ? Arrays.copyOf(a, 300) : a, 0, list);
+                d.addCandidates(list);
+            }
             return;
         }
         if (extId != OUR_UT_METADATA) return;

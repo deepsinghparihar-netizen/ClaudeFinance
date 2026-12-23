@@ -63,6 +63,12 @@ public final class Download implements Runnable, WebSeed.Watcher {
     public volatile long doneBytes, wantedBytes;
     public volatile int checkedPieces;
     public volatile boolean webSeedWorking;
+    public volatile boolean sequential;       // take pieces in order, so a file can be opened before it is complete
+    public volatile int dhtPeers = -1;        // peers the last DHT lookup found, -1 before the first one
+    private volatile long dhtNext;
+    private volatile boolean dhtBusy;
+    /** Downloads that are running now, by info hash in hex. The listener uses it to route peers that connect to us. */
+    public static final Map<String, Download> RUNNING = new java.util.concurrent.ConcurrentHashMap<>();
     public volatile long finishedAt;
     public final AtomicLong downloaded = new AtomicLong(), uploaded = new AtomicLong();
 
@@ -260,6 +266,7 @@ public final class Download implements Runnable, WebSeed.Watcher {
                 return;
             }
             buildTrackers();
+            if (!metaOnly) RUNNING.put(Meta.hex(infoHash), this);
             if (meta == null) {
                 state = METADATA;
                 while (running && meta == null) {
@@ -321,9 +328,57 @@ public final class Download implements Runnable, WebSeed.Watcher {
             if (running) fail("Something went wrong: " + t);
         } finally {
             running = false;
+            if (infoHash != null) RUNNING.remove(Meta.hex(infoHash), this);
             cleanup();
             changed();
         }
+    }
+
+    public boolean isPrivate() {
+        Meta m = meta;
+        return m != null && m.isPrivate;
+    }
+
+    /** Takes over a connection another peer opened to us. Returns false when there is no room for it. */
+    public boolean accept(java.net.Socket s, byte[] theirHandshake) {
+        Peer p;
+        synchronized (this) {
+            if (!running || pool == null || peers.size() >= Config.MAX_PEERS + 10) return false;
+            InetSocketAddress a = (InetSocketAddress) s.getRemoteSocketAddress();
+            if (a == null || banned.contains(a)) return false;
+            p = new Peer(this, s, theirHandshake);
+            peers.add(p);
+        }
+        try {
+            pool.execute(p);
+            return true;
+        } catch (RuntimeException e) {
+            synchronized (this) {
+                peers.remove(p);
+            }
+            return false;
+        }
+    }
+
+    /** Asks the DHT for peers now and then, more often while few peers are connected. */
+    private void dhtDue(long now) {
+        if (!Dht.enabled || isPrivate() || dhtBusy || now < dhtNext) return;
+        dhtBusy = true;
+        final boolean few = connectedPeers() < 10;
+        pool.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    Dht.Found f = Dht.lookup(infoHash, 25000, Config.listenPort);
+                    dhtPeers = f.peers.size();
+                    addCandidates(f.peers);
+                } catch (Throwable e) {
+                    // the next round tries again
+                } finally {
+                    dhtNext = System.currentTimeMillis() + (few ? 180000 : 900000);
+                    dhtBusy = false;
+                }
+            }
+        });
     }
 
     private void finish() {
@@ -412,6 +467,7 @@ public final class Download implements Runnable, WebSeed.Watcher {
         long now = System.currentTimeMillis();
         rollSpeed(now);
         announceDue(now);
+        dhtDue(now);
         connectMore(now);
         if (++ticks % 10 == 0) chokeRound();
         List<Peer> slow = new ArrayList<>();
@@ -853,6 +909,7 @@ public final class Download implements Runnable, WebSeed.Watcher {
             for (int i = p.has.nextSetBit(0); i >= 0 && i < wanted.length; i = p.has.nextSetBit(i + 1)) {
                 if (!wanted[i] || have.get(i) || partials.containsKey(i) || completing.contains(i)) continue;
                 if (pass == 0 && webClaimed.contains(i)) continue;
+                if (sequential) return i;
                 int a = avail[i];
                 if (a < bestAvail) {
                     bestAvail = a;
@@ -985,6 +1042,7 @@ public final class Download implements Runnable, WebSeed.Watcher {
     @Override public void received(int bytes) {
         downAcc.addAndGet(bytes);
         downloaded.addAndGet(bytes);
+        Config.pauseForLimit(bytes);
     }
 
     @Override public boolean stopped() {

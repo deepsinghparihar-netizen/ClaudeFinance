@@ -10,4 +10,5 @@ ENGINE=$(grep -L "^import android" src/org/claudetorrent/*.java || true)
 javac -nowarn -d "$OUT" $ENGINE tests/*.java
 java -cp "$OUT" UnitTests
 java -cp "$OUT" IntegrationTest
+java -cp "$OUT" NetTests
 if [ "$1" = "live" ]; then java -cp "$OUT" LiveTest; java -cp "$OUT" PeerLiveTest; fi

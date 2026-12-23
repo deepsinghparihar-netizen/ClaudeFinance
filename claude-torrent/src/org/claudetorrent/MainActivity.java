@@ -31,7 +31,6 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -40,6 +39,8 @@ import java.util.List;
 /** The one screen: Search and Downloads, with sheets for details, folders and settings. */
 public final class MainActivity extends Activity {
     private static final int PICK_FOLDER = 7, ASK_NOTIFY = 8;
+    private static final List<String> BACKUP_KEYS = java.util.Arrays.asList("favourites", "customSources", "sourcesOff", "sourcesRemoved", "trackers", "recent",
+            "share", "uploadLimit", "downloadLimit", "wifiOnly", "maxActive", "keepHistory", "dht", "pex", "incoming", "bootResume", "theme");
     private static final String DOT = "  \u00B7  ";
     private static final String[][] TYPES = {{"All", Search.ALL}, {"Video", Search.VIDEO}, {"Audio", Search.AUDIO},
             {"Books", Search.BOOKS}, {"Software", Search.SOFTWARE}};
@@ -54,17 +55,21 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private LinearLayout searchPage, downloadsPage, chips, emptyBox;
     private EditText box;
-    private TextView boxAction, statusLine, sortSwitch, tabSearch, tabDownloads, downloadsEmpty, totalLine;
+    private TextView statusLine, sortSwitch, tabSearch, tabDownloads, downloadsEmpty, totalLine;
     private ListView resultList, downloadList;
     private final List<Search.Result> results = new ArrayList<>();
     private final ResultAdapter resultAdapter = new ResultAdapter();
     private final DownloadAdapter downloadAdapter = new DownloadAdapter();
     private final List<Search.Result> allResults = new ArrayList<>();
     private String sourceFilter;
-    private TextView filterSwitch, speak;
-    private static final int VOICE = 71;
+    private TextView filterSwitch;
+    private static final int VOICE = 71, BACKUP = 72, RESTORE = 73;
+    private int sortMode;
+    private android.widget.ImageView boxIcon, speakIcon;
+    private TextView strip;
+    private final java.util.Set<String> favKeys = new java.util.HashSet<>();
     private String type = Search.ALL, lastQuery = "";
-    private boolean bySize, searching, refreshQueued, touching;
+    private boolean searching, refreshQueued, touching;
     private int searchSeq, tab;
     private Ui.Bar sweep;
     private FolderUse pendingFolder;
@@ -78,11 +83,18 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         engine = Engine.get(this);
         Search.setCustom(customSources());
+        Search.REMOVED.clear();
+        for (String n : engine.prefs.getString("sourcesRemoved", "").split("\n")) if (!n.isEmpty()) Search.REMOVED.add(n);
         Search.OFF.clear();
         for (String n : engine.prefs.getString("sourcesOff", "").split("\n")) if (!n.isEmpty()) Search.OFF.add(n);
         Tokens.init(this);
+        Tokens.theme(wantLight());
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Tokens.BLACK));
         getWindow().setStatusBarColor(Tokens.BLACK);
         getWindow().setNavigationBarColor(Tokens.BLACK);
+        getWindow().getDecorView().setSystemUiVisibility(Tokens.light
+                ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        for (Search.Result f : favourites()) favKeys.add(keyOf(f));
         root = new FrameLayout(this);
         root.setBackgroundColor(Tokens.BLACK);
         LinearLayout column = new LinearLayout(this);
@@ -99,6 +111,19 @@ public final class MainActivity extends Activity {
         showTab(state != null ? state.getInt("tab") : 0);
         showEmpty(null, false);
         handleIntent(getIntent());
+    }
+
+    /** Theme setting: 0 dark, 1 light, 2 follow the phone. */
+    private boolean wantLight() {
+        int mode = engine.prefs.getInt("theme", 0);
+        if (mode == 2) return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                != android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        return mode == 1;
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (wantLight() != Tokens.light) recreate();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -218,7 +243,7 @@ public final class MainActivity extends Activity {
         field.setPadding(Tokens.dp(16), 0, Tokens.dp(6), 0);
         box = new EditText(this);
         box.setBackground(null);
-        box.setHint("Search or paste a link");
+        box.setHint("Search, or paste a magnet or .torrent link");
         box.setHintTextColor(Tokens.HINT);
         box.setTextColor(Tokens.TEXT);
         box.setTextSize(16);
@@ -240,8 +265,9 @@ public final class MainActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void afterTextChanged(android.text.Editable s) {
-                boxAction.setText(s.length() == 0 ? "Paste" : "Clear");
-                speak.setVisibility(s.length() == 0 ? View.VISIBLE : View.GONE);
+                boxIcon.setImageResource(s.length() == 0 ? R.drawable.ic_paste : R.drawable.ic_close);
+                boxIcon.setContentDescription(s.length() == 0 ? "Paste" : "Clear");
+                speakIcon.setVisibility(s.length() == 0 ? View.VISIBLE : View.GONE);
             }
         });
         final LinearLayout fieldRef = field;
@@ -257,11 +283,13 @@ public final class MainActivity extends Activity {
             box.setTextCursorDrawable(cursor);
         }
         field.addView(box, new LinearLayout.LayoutParams(0, Tokens.dp(52), 1));
-        speak = Ui.text(this, "Speak", 14, Tokens.SECONDARY);
-        speak.setGravity(Gravity.CENTER);
-        speak.setPadding(Tokens.dp(12), 0, Tokens.dp(12), 0);
-        speak.setBackground(Tokens.pressable(0, Tokens.BTN, 12, 0));
-        speak.setOnClickListener(new View.OnClickListener() {
+        speakIcon = new android.widget.ImageView(this);
+        speakIcon.setImageResource(R.drawable.ic_mic);
+        speakIcon.setColorFilter(Tokens.SECONDARY);
+        speakIcon.setContentDescription("Speak");
+        speakIcon.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        speakIcon.setBackground(Tokens.pressable(0, Tokens.BTN, 12, 0));
+        speakIcon.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -273,12 +301,14 @@ public final class MainActivity extends Activity {
                 }
             }
         });
-        field.addView(speak, new LinearLayout.LayoutParams(Ui.WRAP, Tokens.dp(40)));
-        boxAction = Ui.text(this, "Paste", 14, Tokens.SECONDARY);
-        boxAction.setGravity(Gravity.CENTER);
-        boxAction.setPadding(Tokens.dp(12), 0, Tokens.dp(12), 0);
-        boxAction.setBackground(Tokens.pressable(0, Tokens.BTN, 12, 0));
-        boxAction.setOnClickListener(new View.OnClickListener() {
+        field.addView(speakIcon, new LinearLayout.LayoutParams(Tokens.dp(44), Tokens.dp(44)));
+        boxIcon = new android.widget.ImageView(this);
+        boxIcon.setImageResource(R.drawable.ic_paste);
+        boxIcon.setColorFilter(Tokens.SECONDARY);
+        boxIcon.setContentDescription("Paste");
+        boxIcon.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        boxIcon.setBackground(Tokens.pressable(0, Tokens.BTN, 12, 0));
+        boxIcon.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (box.length() > 0) {
                     box.setText("");
@@ -296,7 +326,7 @@ public final class MainActivity extends Activity {
                 }
             }
         });
-        field.addView(boxAction, new LinearLayout.LayoutParams(Ui.WRAP, Tokens.dp(40)));
+        field.addView(boxIcon, new LinearLayout.LayoutParams(Tokens.dp(44), Tokens.dp(44)));
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP);
         fl.topMargin = Tokens.dp(14);
         searchPage.addView(field, fl);
@@ -324,7 +354,9 @@ public final class MainActivity extends Activity {
         statusLine.setEllipsize(TextUtils.TruncateAt.END);
         statusRow.addView(statusLine, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         filterSwitch = Ui.text(this, "", 13, Tokens.SECONDARY);
-        filterSwitch.setPadding(Tokens.dp(12), Tokens.dp(10), 0, Tokens.dp(10));
+        filterSwitch.setPadding(Tokens.dp(12), Tokens.dp(7), Tokens.dp(12), Tokens.dp(7));
+        filterSwitch.setBackground(Tokens.pressable(0, Tokens.ELEVATED, 16, Tokens.CHIP_LINE));
+        filterSwitch.setVisibility(View.GONE);
         filterSwitch.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 filterSheet();
@@ -332,12 +364,18 @@ public final class MainActivity extends Activity {
         });
         statusRow.addView(filterSwitch);
         sortSwitch = Ui.text(this, "", 13, Tokens.SECONDARY);
-        sortSwitch.setPadding(Tokens.dp(12), Tokens.dp(10), 0, Tokens.dp(10));
+        sortSwitch.setPadding(Tokens.dp(12), Tokens.dp(7), Tokens.dp(12), Tokens.dp(7));
+        sortSwitch.setBackground(Tokens.pressable(0, Tokens.ELEVATED, 16, Tokens.CHIP_LINE));
+        sortSwitch.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sortLp = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
+        sortLp.leftMargin = Tokens.dp(8);
+        sortSwitch.setLayoutParams(sortLp);
+        statusRow.setMinimumHeight(Tokens.dp(40));
         sortSwitch.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                bySize = !bySize;
+                sortMode = (sortMode + 1) % Search.SORTS.length;
                 v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-                Search.sort(results, bySize);
+                Search.sort(results, sortMode);
                 resultAdapter.notifyDataSetChanged();
                 resultList.setSelection(0);
                 updateStatus();
@@ -500,9 +538,38 @@ public final class MainActivity extends Activity {
         box.clearFocus();
     }
 
+    /** A short message in a strip above the bottom bar, in the app's own colours. */
     private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+        if (strip == null) {
+            strip = Ui.text(this, "", 14, Tokens.TEXT);
+            strip.setBackground(Tokens.round(Tokens.BTN, 14, Tokens.CHIP_LINE));
+            strip.setPadding(Tokens.dp(16), Tokens.dp(13), Tokens.dp(16), Tokens.dp(13));
+            strip.setElevation(Tokens.dp(8));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP);
+            lp.gravity = Gravity.BOTTOM;
+            lp.setMargins(Tokens.dp(16), 0, Tokens.dp(16), Tokens.dp(96));
+            root.addView(strip, lp);
+        }
+        strip.setText(s);
+        strip.bringToFront();
+        strip.animate().cancel();
+        strip.setVisibility(View.VISIBLE);
+        strip.setAlpha(0);
+        strip.animate().alpha(1).setDuration(150).start();
+        ui.removeCallbacks(hideStrip);
+        ui.postDelayed(hideStrip, 2800);
     }
+
+    private final Runnable hideStrip = new Runnable() {
+        @Override public void run() {
+            if (strip == null) return;
+            strip.animate().alpha(0).setDuration(200).withEndAction(new Runnable() {
+                @Override public void run() {
+                    strip.setVisibility(View.GONE);
+                }
+            }).start();
+        }
+    };
 
     // ---------- search ----------
 
@@ -544,6 +611,8 @@ public final class MainActivity extends Activity {
         sourceFilter = null;
         resultAdapter.notifyDataSetChanged();
         emptyBox.removeAllViews();
+        emptyBox.setVisibility(View.VISIBLE);
+        emptyBox.addView(new Ui.Skeleton(this), new LinearLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         updateStatus();
         rememberSearch(q);
         final String t = type;
@@ -566,6 +635,7 @@ public final class MainActivity extends Activity {
                             else if (o.answered < o.asked) showEmpty("Nothing found for \"" + q + "\". Only " + o.answered + " of " + o.asked + " sources answered.", true);
                             else showEmpty("Nothing found for \"" + q + "\".", true);
                         } else {
+                            emptyBox.removeAllViews();
                             emptyBox.setVisibility(View.GONE);
                         }
                         statusLine.setTag(o.answered + " of " + o.asked);
@@ -592,7 +662,7 @@ public final class MainActivity extends Activity {
                 refreshQueued = false;
                 if (seq != searchSeq) return;
                 // Rows only change places while the list rests at the top, so nothing jumps under a finger.
-                if (!touching && resultList.getFirstVisiblePosition() == 0) Search.sort(results, bySize);
+                if (!touching && resultList.getFirstVisiblePosition() == 0) Search.sort(results, sortMode);
                 resultAdapter.notifyDataSetChanged();
             }
         }, 320);
@@ -603,16 +673,18 @@ public final class MainActivity extends Activity {
         sweep.setVisibility(searching ? View.VISIBLE : View.INVISIBLE);
         if (searching) {
             statusLine.setText("Searching");
-            sortSwitch.setText("");
         } else if (results.isEmpty()) {
             statusLine.setText("");
-            sortSwitch.setText("");
         } else {
             statusLine.setText(sourceFilter != null ? results.size() + " from " + sourceFilter
                     : results.size() + " results from " + statusLine.getTag() + " sources");
-            sortSwitch.setText(bySize ? "By size" : "By downloads");
         }
-        filterSwitch.setText(!searching && sourcesInResults().size() > 1 ? "Filter" : "");
+        boolean rows = !searching && !results.isEmpty();
+        sortSwitch.setText(Search.SORTS[sortMode]);
+        sortSwitch.setVisibility(rows ? View.VISIBLE : View.GONE);
+        filterSwitch.setText(sourceFilter == null ? "Filter" : "Filtered");
+        filterSwitch.setTextColor(sourceFilter == null ? Tokens.SECONDARY : Tokens.CLAY);
+        filterSwitch.setVisibility(!searching && sourcesInResults().size() > 1 ? View.VISIBLE : View.GONE);
     }
 
     private void rememberSearch(String q) {
@@ -711,7 +783,7 @@ public final class MainActivity extends Activity {
     private void applyFilter() {
         results.clear();
         for (Search.Result r : allResults) if (sourceFilter == null || sourceFilter.equals(r.source)) results.add(r);
-        Search.sort(results, bySize);
+        Search.sort(results, sortMode);
         resultAdapter.notifyDataSetChanged();
         resultList.setSelection(0);
     }
@@ -800,6 +872,9 @@ public final class MainActivity extends Activity {
         for (int i = list.size() - 1; i >= 0; i--) if (keyOf(list.get(i)).equals(keyOf(r))) list.remove(i);
         if (on) list.add(0, r);
         saveFavourites(list);
+        favKeys.clear();
+        for (Search.Result f : list) favKeys.add(keyOf(f));
+        resultAdapter.notifyDataSetChanged();
         toast(on ? "Added to favourites" : "Removed from favourites");
         if (results.isEmpty() && !searching && emptyBox.getVisibility() == View.VISIBLE && lastQuery.isEmpty()) showEmpty(null, false);
     }
@@ -882,6 +957,8 @@ public final class MainActivity extends Activity {
                 box.addView(Ui.button(MainActivity.this, "Delete all favourites", false, new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         saveFavourites(new ArrayList<Search.Result>());
+                        favKeys.clear();
+                        resultAdapter.notifyDataSetChanged();
                         fill[0].run();
                     }
                 }));
@@ -902,7 +979,10 @@ public final class MainActivity extends Activity {
 
     private static String facts(Search.Result r) {
         StringBuilder sb = new StringBuilder();
-        if (r.size > 0) sb.append(Tokens.size(r.size));
+        String kind = Search.VIDEO.equals(r.type) ? "Film" : Search.AUDIO.equals(r.type) ? "Audio" : Search.BOOKS.equals(r.type) ? "Book"
+                : Search.SOFTWARE.equals(r.type) ? (r.fileName != null && r.fileName.endsWith(".apk") ? "App" : "Software") : null;
+        if (kind != null) sb.append(kind);
+        if (r.size > 0) sb.append(sb.length() > 0 ? DOT : "").append(Tokens.size(r.size));
         if (!r.isDirect()) {
             if (r.seeds >= 0) sb.append(sb.length() > 0 ? DOT : "").append(r.seeds).append(r.seeds == 1 ? " seed" : " seeds");
             if (r.peers >= 0) sb.append(sb.length() > 0 ? DOT : "").append(r.peers).append(r.peers == 1 ? " peer" : " peers");
@@ -951,7 +1031,14 @@ public final class MainActivity extends Activity {
                 row.addView(line);
             }
             Search.Result r = results.get(i);
-            ((TextView) row.getChildAt(0)).setText(r.title);
+            if (favKeys.contains(keyOf(r))) {
+                android.text.SpannableString marked = new android.text.SpannableString(r.title + "  \u25CF");
+                marked.setSpan(new android.text.style.ForegroundColorSpan(Tokens.CLAY), marked.length() - 1, marked.length(), 0);
+                marked.setSpan(new android.text.style.RelativeSizeSpan(0.55f), marked.length() - 1, marked.length(), 0);
+                ((TextView) row.getChildAt(0)).setText(marked);
+            } else {
+                ((TextView) row.getChildAt(0)).setText(r.title);
+            }
             TextView detail = (TextView) row.getChildAt(1);
             detail.setText(r.detail == null ? "" : r.detail);
             detail.setVisibility(r.detail == null || r.detail.isEmpty() ? View.GONE : View.VISIBLE);
@@ -1381,6 +1468,44 @@ public final class MainActivity extends Activity {
             }
             return;
         }
+        if (code == BACKUP || code == RESTORE) {
+            if (result != RESULT_OK || data == null || data.getData() == null) return;
+            try {
+                if (code == BACKUP) {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    for (java.util.Map.Entry<String, ?> e : engine.prefs.getAll().entrySet()) {
+                        if (BACKUP_KEYS.contains(e.getKey())) o.put(e.getKey(), e.getValue());
+                    }
+                    o.put("app", "Claude Torrent backup");
+                    try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                        out.write(o.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    toast("Backup saved");
+                } else {
+                    byte[] bytes;
+                    try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+                        bytes = Tracker.readAll(in, 4 << 20);
+                    }
+                    org.json.JSONObject o = new org.json.JSONObject(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+                    if (!"Claude Torrent backup".equals(o.optString("app"))) throw new java.io.IOException("not a backup");
+                    android.content.SharedPreferences.Editor ed = engine.prefs.edit();
+                    for (String k : BACKUP_KEYS) {
+                        if (!o.has(k)) continue;
+                        Object v = o.get(k);
+                        if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
+                        else if (v instanceof Integer) ed.putInt(k, (Integer) v);
+                        else if (v instanceof String) ed.putString(k, (String) v);
+                    }
+                    ed.apply();
+                    engine.applySettings();
+                    Ui.closeAll(sheets);
+                    recreate();
+                }
+            } catch (Exception e) {
+                toast(code == BACKUP ? "The backup could not be saved" : "That file is not a Claude Torrent backup");
+            }
+            return;
+        }
         if (code != PICK_FOLDER) return;
         FolderUse use = pendingFolder;
         pendingFolder = null;
@@ -1482,11 +1607,18 @@ public final class MainActivity extends Activity {
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(Tokens.dp(8), Tokens.dp(14), Tokens.dp(8), Tokens.dp(14));
                 row.setBackground(Tokens.pressable(0, Tokens.CARD, 14, 0));
+                LinearLayout head = new LinearLayout(c);
+                head.setGravity(Gravity.BOTTOM);
                 TextView name = Ui.serif(c, "", 17, Tokens.NAME);
                 name.setMaxLines(2);
                 name.setEllipsize(TextUtils.TruncateAt.END);
-                row.addView(name);
-                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.MATCH, Tokens.dp(3));
+                head.addView(name, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+                TextView pct = Ui.serif(c, "", 20, Tokens.TEXT);
+                pct.setFontFeatureSettings("tnum");
+                pct.setPadding(Tokens.dp(14), 0, 0, 0);
+                head.addView(pct);
+                row.addView(head);
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.MATCH, Tokens.dp(4));
                 bl.topMargin = Tokens.dp(10);
                 row.addView(new Ui.Bar(c), bl);
                 TextView a = Ui.text(c, "", 13, Tokens.SECONDARY);
@@ -1500,7 +1632,11 @@ public final class MainActivity extends Activity {
                 row.addView(b);
             }
             Download d = engine.items.get(i).d;
-            ((TextView) row.getChildAt(0)).setText(d.name());
+            LinearLayout head = (LinearLayout) row.getChildAt(0);
+            ((TextView) head.getChildAt(0)).setText(d.name());
+            TextView pct = (TextView) head.getChildAt(1);
+            pct.setText(d.state == Download.METADATA ? "" : (int) Math.floor(d.progress() * 100) + "%");
+            pct.setTextColor(d.state == Download.FINISHED ? Tokens.SAGE : d.active() ? Tokens.TEXT : Tokens.MUTED);
             ((Ui.Bar) row.getChildAt(1)).set(d.progress(), barColour(d));
             ((TextView) row.getChildAt(2)).setText(progressLine(d));
             TextView b = (TextView) row.getChildAt(3);
@@ -1570,8 +1706,22 @@ public final class MainActivity extends Activity {
                 }
             }
         }));
-        if (st == Download.FINISHED && d.meta != null && d.meta.files.size() == 1) {
-            s.add(Ui.row(this, "Open file", null, null, new View.OnClickListener() {
+        if (st != Download.FINISHED && !d.isDirect()) {
+            final LinearLayout seq = Ui.row(this, "Download in order", "First piece to last, so a film or album can be opened before it is complete", d.sequential ? "On" : "Off", null);
+            ((TextView) seq.findViewWithTag("value")).setTextColor(d.sequential ? Tokens.CLAY : Tokens.MUTED);
+            seq.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    d.sequential = !d.sequential;
+                    TextView val = (TextView) seq.findViewWithTag("value");
+                    val.setText(d.sequential ? "On" : "Off");
+                    val.setTextColor(d.sequential ? Tokens.CLAY : Tokens.MUTED);
+                    engine.save();
+                }
+            });
+            s.add(seq);
+        }
+        if ((st == Download.FINISHED || d.doneBytes > 0) && d.meta != null && d.meta.files.size() == 1) {
+            s.add(Ui.row(this, st == Download.FINISHED ? "Open file" : "Open what has arrived so far", null, null, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     s.close();
                     openFile(it);
@@ -1686,7 +1836,14 @@ public final class MainActivity extends Activity {
         s.add(Ui.row(this, "Upload limit", null, limit == 0 ? "No limit" : limit + " KB/s", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 s.close();
-                numberSheet();
+                numberSheet("uploadLimit", "Upload limit");
+            }
+        }));
+        int dl = engine.prefs.getInt("downloadLimit", 0);
+        s.add(Ui.row(this, "Download limit", null, dl == 0 ? "No limit" : dl + " KB/s", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                s.close();
+                numberSheet("downloadLimit", "Download limit");
             }
         }));
         s.add(toggle("Download over Wi-Fi only", "Wait when the phone is on mobile data", "wifiOnly", false));
@@ -1701,6 +1858,12 @@ public final class MainActivity extends Activity {
             }
         });
         s.add(max);
+        s.add(toggle("Find peers without trackers", "Uses the DHT network, so magnet links work when no tracker answers", "dht", true));
+        s.add(toggle("Peer exchange", "Connected peers tell the app about other peers", "pex", true));
+        s.add(toggle("Accept incoming connections", Config.listenPort > 0
+                ? "Listening on port " + Config.listenPort + (engine.portMapped ? ". The router opened it." : ". The router did not open it, so only peers on this network can connect in.")
+                : "Other peers can connect to this phone", "incoming", true));
+        s.add(toggle("Continue after a restart", "Unfinished downloads start again when the phone starts", "bootResume", true));
         s.add(Ui.row(this, "Tracker list", "Used for magnet links that carry no trackers", Trackers.current.length + "", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 s.close();
@@ -1719,8 +1882,37 @@ public final class MainActivity extends Activity {
                 sourcesSheet();
             }
         }));
+        final String[] themes = {"Dark", "Light", "Same as the phone"};
+        s.add(Ui.row(this, "Theme", null, themes[engine.prefs.getInt("theme", 0) % 3], new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                engine.prefs.edit().putInt("theme", (engine.prefs.getInt("theme", 0) + 1) % 3).apply();
+                Ui.closeAll(sheets);
+                recreate();
+            }
+        }));
+        s.add(Ui.row(this, "Save a backup", "Favourites, your sources, trackers and settings in one file", null, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                        .putExtra(Intent.EXTRA_TITLE, "claude-torrent-backup.json");
+                try {
+                    startActivityForResult(i, BACKUP);
+                } catch (Exception e) {
+                    toast("No app can save the file");
+                }
+            }
+        }));
+        s.add(Ui.row(this, "Restore a backup", "Replaces favourites, your sources, trackers and settings", null, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try {
+                    startActivityForResult(i, RESTORE);
+                } catch (Exception e) {
+                    toast("No app can open the file");
+                }
+            }
+        }));
         s.add(Ui.divider(this));
-        TextView about = s.message("Claude Torrent 1.0. Searches only sources of free, legally shareable files. Nothing leaves the phone except the searches and downloads you start.");
+        TextView about = s.message("Claude Torrent 1.2. The built-in sources carry free, legally shareable files. Nothing leaves the phone except the searches and downloads you start.");
         about.setTextSize(13);
         about.setTextColor(Tokens.MUTED);
         about.setPadding(Tokens.dp(8), Tokens.dp(8), Tokens.dp(8), 0);
@@ -1763,10 +1955,10 @@ public final class MainActivity extends Activity {
         return e;
     }
 
-    private void numberSheet() {
-        final Ui.Sheet s = sheet("Upload limit");
+    private void numberSheet(final String key, String title) {
+        final Ui.Sheet s = sheet(title);
         s.message("In KB per second. 0 means no limit.");
-        final EditText e = field(String.valueOf(engine.uploadLimitKb()), true);
+        final EditText e = field(String.valueOf(engine.prefs.getInt(key, 0)), true);
         s.add(e);
         s.add(Ui.button(this, "Save", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1774,7 +1966,7 @@ public final class MainActivity extends Activity {
                 try {
                     n = Math.max(0, Math.min(100000, Integer.parseInt(e.getText().toString().trim())));
                 } catch (NumberFormatException ignored) { }
-                engine.prefs.edit().putInt("uploadLimit", n).apply();
+                engine.prefs.edit().putInt(key, n).apply();
                 engine.applySettings();
                 hideSheetKeyboard(e);
                 s.close();
@@ -1816,17 +2008,20 @@ public final class MainActivity extends Activity {
 
     private void sourcesSheet() {
         final Ui.Sheet s = sheet("Sources");
-        s.message("The app tests each source once a day and after every search. A source that stops answering is rested, then tried again, so searches only wait for the ones that work. Tap a source to switch it off or on.");
+        s.message("The app tests each source once a day and after every search. A source that stops answering is rested, then tried again, so searches only wait for the ones that work. Tap a source to switch it off or on. Long-press any source to remove it, including the built-in ones.");
         final LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
         s.add(listBox);
+        final Runnable[] self0 = new Runnable[1];
         final Runnable fill = new Runnable() {
             @Override public void run() {
                 listBox.removeAllViews();
                 List<String> names = new ArrayList<>();
                 for (Search.Provider p : Search.PROVIDERS) names.add(p.name());
                 for (String[] page : Sources.RELEASE_PAGES) names.add(page[0]);
+                boolean pagesGone = Search.REMOVED.contains("Open-source releases");
                 for (String n : names) {
+                    if (Search.REMOVED.contains(n) || (pagesGone && names.indexOf(n) >= Search.PROVIDERS.size())) continue;
                     Search.Status st = Search.status(n);
                     boolean page = names.indexOf(n) >= Search.PROVIDERS.size();
                     final String name = n;
@@ -1835,7 +2030,7 @@ public final class MainActivity extends Activity {
                     String detail = st.error != null ? st.error : page ? "Official release page" : null;
                     final Runnable self = this;
                     final boolean own = isCustom(n);
-                    if (own && detail == null) detail = "Added by you. Long-press to remove";
+                    if (own && detail == null) detail = "Added by you";
                     LinearLayout row = Ui.row(MainActivity.this, n, detail, value, page ? null : new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             if (off) Search.OFF.remove(name); else Search.OFF.add(name);
@@ -1845,12 +2040,19 @@ public final class MainActivity extends Activity {
                     });
                     ((TextView) row.findViewWithTag("value")).setTextColor(off ? Tokens.MUTED : st.error == null && st.checkedAt != 0 ? Tokens.SAGE : st.error == null ? Tokens.MUTED : Tokens.KRAFT);
                     if (page) row.setBackground(null);
-                    if (own) row.setOnLongClickListener(new View.OnLongClickListener() {
+                    row.setOnLongClickListener(new View.OnLongClickListener() {
                         @Override public boolean onLongClick(View v) {
-                            List<String[]> list = customSources();
-                            for (int i = list.size() - 1; i >= 0; i--) if (list.get(i)[0].equals(name)) list.remove(i);
-                            saveCustom(list);
+                            if (own) {
+                                List<String[]> list = customSources();
+                                for (int i = list.size() - 1; i >= 0; i--) if (list.get(i)[0].equals(name)) list.remove(i);
+                                saveCustom(list);
+                            } else {
+                                Search.REMOVED.add(name);
+                                engine.prefs.edit().putString("sourcesRemoved", TextUtils.join("\n", Search.REMOVED)).apply();
+                            }
                             Search.OFF.remove(name);
+                            engine.prefs.edit().putString("sourcesOff", TextUtils.join("\n", Search.OFF)).apply();
+                            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             toast("Removed " + name);
                             self.run();
                             return true;
@@ -1858,8 +2060,18 @@ public final class MainActivity extends Activity {
                     });
                     listBox.addView(row);
                 }
+                if (!Search.REMOVED.isEmpty()) {
+                    listBox.addView(Ui.row(MainActivity.this, "Bring back the built-in sources", Search.REMOVED.size() + " removed", null, new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            Search.REMOVED.clear();
+                            engine.prefs.edit().remove("sourcesRemoved").apply();
+                            self0[0].run();
+                        }
+                    }));
+                }
             }
         };
+        self0[0] = fill;
         fill.run();
         final TextView check = Ui.button(this, "Test all sources now", true, null);
         check.setOnClickListener(new View.OnClickListener() {
@@ -1914,7 +2126,7 @@ public final class MainActivity extends Activity {
     private void addSourceSheet() {
         final Ui.Sheet s = sheet("Add a source");
         s.message("Give the source a name and its search address. Put %s where the search words go, for example https://example.org/search?q=%s. A feed address works too.");
-        s.message("The app reads that page and lists every magnet link and .torrent link on it. It cannot pass sign-in pages or verification checks. You are responsible for what you add: only add sources whose content you are allowed to download.");
+        s.message("The app reads that page and lists every magnet link and .torrent link on it. If the links are one page further in, it opens up to ten matching results to find them. It cannot pass sign-in pages or verification checks. Any address is accepted, and what you add is your responsibility.");
         final EditText name = field("", false);
         name.setHint("Name");
         name.setHintTextColor(Tokens.HINT);
@@ -1952,6 +2164,38 @@ public final class MainActivity extends Activity {
                 sourcesSheet();
             }
         }));
+        final TextView test = Ui.button(this, "Test this address", false, null);
+        test.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String u = url.getText().toString().trim().replace(" ", "%20");
+                if (!(u.startsWith("http://") || u.startsWith("https://")) || !u.contains("%s")) {
+                    toast("The address must start with http and contain %s");
+                    return;
+                }
+                test.setText("Testing");
+                test.setEnabled(false);
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        String msg;
+                        try {
+                            int n = Search.testCustom(u, "linux");
+                            msg = n == 0 ? "The page answered, but no magnet or .torrent links were found for the word linux" : n + " links found for the word linux";
+                        } catch (Exception e) {
+                            msg = "The address could not be read. " + Search.plain(e);
+                        }
+                        final String say = msg;
+                        ui.post(new Runnable() {
+                            @Override public void run() {
+                                test.setText("Test this address");
+                                test.setEnabled(true);
+                                toast(say);
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+        s.add(test);
         s.add(Ui.button(this, "Add several at once", false, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 hideSheetKeyboard(url);

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=1.1
+VERSION=1.2
 APK="Claude-Torrent-$VERSION.apk"
 TC="${ANDROID_TOOLCHAIN:-$HOME/android-toolchain}"
 KEYSTORE=signing.keystore

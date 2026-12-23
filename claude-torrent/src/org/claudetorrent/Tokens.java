@@ -7,25 +7,48 @@ import android.graphics.drawable.StateListDrawable;
 
 /** Claude's colours and type, as used in the Ink Launcher: warm neutrals and clay on true black. */
 final class Tokens {
-    static final int BLACK = 0xFF000000;
-    static final int CARD = 0xFF1C1B19;        // sheets and cards
-    static final int ELEVATED = 0xFF262624;    // pressed and selected rows
-    static final int BORDER = 0xFF2A2927;      // dividers and bar tracks
-    static final int CHIP_LINE = 0xFF393937;   // thin control borders
-    static final int BOX = 0xFF242422;         // the search box
-    static final int BTN = 0xFF30302E;
+    static int BLACK = 0xFF000000;
+    static int CARD = 0xFF1C1B19;        // sheets and cards
+    static int ELEVATED = 0xFF262624;    // pressed and selected rows
+    static int BORDER = 0xFF2A2927;      // dividers and bar tracks
+    static int CHIP_LINE = 0xFF393937;   // thin control borders
+    static int BOX = 0xFF242422;         // the search box
+    static int BTN = 0xFF30302E;
     static final int CLAY = 0xFFD97757;        // the one key action; rare
     static final int CLAY_PRESSED = 0xFFBA5B3C;
-    static final int CLAY_SOFT = 0xFF2B1D17;
+    static int CLAY_SOFT = 0xFF2B1D17;
     static final int ON_CLAY = 0xFFFFFBF5;
-    static final int TEXT = 0xFFF4F3EE;
-    static final int NAME = 0xFFE0DED5;
-    static final int SECONDARY = 0xFFA5A49A;
-    static final int MUTED = 0xFF7D7B74;
-    static final int HINT = 0xFF8F8D86;
-    static final int SAGE = 0xFF9CBF9F;        // good news, never louder than the text
-    static final int KRAFT = 0xFFD4A27F;       // a caution
-    static final int RED = 0xFFE0604F;         // something is wrong
+    static int TEXT = 0xFFF4F3EE;
+    static int NAME = 0xFFE0DED5;
+    static int SECONDARY = 0xFFA5A49A;
+    static int MUTED = 0xFF7D7B74;
+    static int HINT = 0xFF8F8D86;
+    static int SAGE = 0xFF9CBF9F;        // good news, never louder than the text
+    static int KRAFT = 0xFFD4A27F;       // a caution
+    static int RED = 0xFFE0604F;         // something is wrong
+
+    static boolean light;
+
+    /** Switches every colour between the dark look and the ivory light look. Call before building any view. */
+    static void theme(boolean wantLight) {
+        light = wantLight;
+        BLACK = light ? 0xFFFAF9F5 : 0xFF000000;
+        CARD = light ? 0xFFF0EEE6 : 0xFF1C1B19;
+        ELEVATED = light ? 0xFFE8E6DC : 0xFF262624;
+        BORDER = light ? 0xFFE3E1D7 : 0xFF2A2927;
+        CHIP_LINE = light ? 0xFFD1CFC5 : 0xFF393937;
+        BOX = light ? 0xFFF0EEE6 : 0xFF242422;
+        BTN = light ? 0xFFE3E1D7 : 0xFF30302E;
+        CLAY_SOFT = light ? 0xFFF5E0D8 : 0xFF2B1D17;
+        TEXT = light ? 0xFF141413 : 0xFFF4F3EE;
+        NAME = light ? 0xFF2B2A27 : 0xFFE0DED5;
+        SECONDARY = light ? 0xFF5E5D59 : 0xFFA5A49A;
+        MUTED = light ? 0xFF87867F : 0xFF7D7B74;
+        HINT = light ? 0xFF87867F : 0xFF8F8D86;
+        SAGE = light ? 0xFF4F7A54 : 0xFF9CBF9F;
+        KRAFT = light ? 0xFF9A6B3F : 0xFFD4A27F;
+        RED = light ? 0xFFBF4D43 : 0xFFE0604F;
+    }
 
     private static Typeface serifFile;
     private static Typeface sans;

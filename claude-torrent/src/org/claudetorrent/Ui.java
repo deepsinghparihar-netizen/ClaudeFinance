@@ -239,16 +239,40 @@ final class Ui {
             View handle = new View(a);
             handle.setBackground(Tokens.round(Tokens.CHIP_LINE, 2, 0));
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(Tokens.dp(36), Tokens.dp(4));
-            hl.gravity = Gravity.CENTER_HORIZONTAL;
-            hl.topMargin = Tokens.dp(10);
-            hl.bottomMargin = Tokens.dp(6);
-            card.addView(handle, hl);
+            FrameLayout grip = new FrameLayout(a);
+            FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(Tokens.dp(36), Tokens.dp(4));
+            gl.gravity = Gravity.CENTER_HORIZONTAL;
+            gl.topMargin = Tokens.dp(10);
+            gl.bottomMargin = Tokens.dp(14);
+            grip.addView(handle, gl);
+            card.addView(grip, new LinearLayout.LayoutParams(MATCH, WRAP));
+            // The strip at the top follows a finger: pull it down far enough and the sheet closes.
+            grip.setOnTouchListener(new View.OnTouchListener() {
+                float startY;
+                @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                    switch (e.getActionMasked()) {
+                        case android.view.MotionEvent.ACTION_DOWN:
+                            startY = e.getRawY();
+                            return true;
+                        case android.view.MotionEvent.ACTION_MOVE:
+                            card.setTranslationY(Math.max(0, e.getRawY() - startY));
+                            return true;
+                        case android.view.MotionEvent.ACTION_UP:
+                        case android.view.MotionEvent.ACTION_CANCEL:
+                            if (card.getTranslationY() > Tokens.dp(90)) close();
+                            else card.animate().translationY(0).setDuration(160).start();
+                            return true;
+                        default:
+                            return false;
+                    }
+                }
+            });
             CappedScroll scroll = new CappedScroll(a);
             scroll.setVerticalScrollBarEnabled(false);
             scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
             body = new LinearLayout(a);
             body.setOrientation(LinearLayout.VERTICAL);
-            body.setPadding(Tokens.dp(16), Tokens.dp(8), Tokens.dp(16), Tokens.dp(24));
+            body.setPadding(Tokens.dp(16), 0, Tokens.dp(16), Tokens.dp(24));
             scroll.addView(body, new FrameLayout.LayoutParams(MATCH, WRAP));
             card.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP));
             FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(MATCH, WRAP);
@@ -293,7 +317,7 @@ final class Ui {
             stack.remove(this);
             if (onClose != null) onClose.run();
             overlay.setClickable(false);
-            card.animate().translationY(Tokens.dp(60)).setDuration(140).start();
+            card.animate().translationY(card.getTranslationY() + Tokens.dp(60)).setDuration(140).start();
             overlay.animate().alpha(0).setDuration(140).withEndAction(new Runnable() {
                 @Override public void run() {
                     host.removeView(overlay);
@@ -303,6 +327,34 @@ final class Ui {
 
         boolean isOpen() {
             return !closed;
+        }
+    }
+
+    /** Grey placeholder rows that breathe while a search is running. */
+    static final class Skeleton extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+
+        Skeleton(Context c) {
+            super(c);
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            double phase = (System.currentTimeMillis() % 1400) / 1400.0 * 2 * Math.PI;
+            paint.setColor(Tokens.BOX);
+            paint.setAlpha((int) (150 + 90 * Math.sin(phase)));
+            float w = getWidth(), rowH = Tokens.dp(84), rad = Tokens.dp(5);
+            float[] titles = {0.62f, 0.8f, 0.5f, 0.7f, 0.58f, 0.76f};
+            for (int i = 0; i < titles.length && (i + 1) * rowH <= getHeight(); i++) {
+                float top = i * rowH + Tokens.dp(6);
+                r.set(0, top, w * titles[i], top + Tokens.dp(16));
+                c.drawRoundRect(r, rad, rad, paint);
+                r.set(0, top + Tokens.dp(28), w * 0.34f, top + Tokens.dp(38));
+                c.drawRoundRect(r, rad, rad, paint);
+                r.set(0, top + Tokens.dp(50), w * 0.52f, top + Tokens.dp(60));
+                c.drawRoundRect(r, rad, rad, paint);
+            }
+            if (isAttachedToWindow() && isShown()) postInvalidateDelayed(40);
         }
     }
 
