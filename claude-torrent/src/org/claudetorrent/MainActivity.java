@@ -59,6 +59,10 @@ public final class MainActivity extends Activity {
     private final List<Search.Result> results = new ArrayList<>();
     private final ResultAdapter resultAdapter = new ResultAdapter();
     private final DownloadAdapter downloadAdapter = new DownloadAdapter();
+    private final List<Search.Result> allResults = new ArrayList<>();
+    private String sourceFilter;
+    private TextView filterSwitch, speak;
+    private static final int VOICE = 71;
     private String type = Search.ALL, lastQuery = "";
     private boolean bySize, searching, refreshQueued, touching;
     private int searchSeq, tab;
@@ -73,6 +77,9 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         engine = Engine.get(this);
+        Search.setCustom(customSources());
+        Search.OFF.clear();
+        for (String n : engine.prefs.getString("sourcesOff", "").split("\n")) if (!n.isEmpty()) Search.OFF.add(n);
         Tokens.init(this);
         getWindow().setStatusBarColor(Tokens.BLACK);
         getWindow().setNavigationBarColor(Tokens.BLACK);
@@ -211,7 +218,7 @@ public final class MainActivity extends Activity {
         field.setPadding(Tokens.dp(16), 0, Tokens.dp(6), 0);
         box = new EditText(this);
         box.setBackground(null);
-        box.setHint("Search, or paste a magnet or .torrent link");
+        box.setHint("Search or paste a link");
         box.setHintTextColor(Tokens.HINT);
         box.setTextColor(Tokens.TEXT);
         box.setTextSize(16);
@@ -234,6 +241,7 @@ public final class MainActivity extends Activity {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void afterTextChanged(android.text.Editable s) {
                 boxAction.setText(s.length() == 0 ? "Paste" : "Clear");
+                speak.setVisibility(s.length() == 0 ? View.VISIBLE : View.GONE);
             }
         });
         final LinearLayout fieldRef = field;
@@ -249,6 +257,23 @@ public final class MainActivity extends Activity {
             box.setTextCursorDrawable(cursor);
         }
         field.addView(box, new LinearLayout.LayoutParams(0, Tokens.dp(52), 1));
+        speak = Ui.text(this, "Speak", 14, Tokens.SECONDARY);
+        speak.setGravity(Gravity.CENTER);
+        speak.setPadding(Tokens.dp(12), 0, Tokens.dp(12), 0);
+        speak.setBackground(Tokens.pressable(0, Tokens.BTN, 12, 0));
+        speak.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say what to search for");
+                try {
+                    startActivityForResult(i, VOICE);
+                } catch (Exception e) {
+                    toast("This phone has no voice input app");
+                }
+            }
+        });
+        field.addView(speak, new LinearLayout.LayoutParams(Ui.WRAP, Tokens.dp(40)));
         boxAction = Ui.text(this, "Paste", 14, Tokens.SECONDARY);
         boxAction.setGravity(Gravity.CENTER);
         boxAction.setPadding(Tokens.dp(12), 0, Tokens.dp(12), 0);
@@ -298,6 +323,14 @@ public final class MainActivity extends Activity {
         statusLine.setSingleLine(true);
         statusLine.setEllipsize(TextUtils.TruncateAt.END);
         statusRow.addView(statusLine, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        filterSwitch = Ui.text(this, "", 13, Tokens.SECONDARY);
+        filterSwitch.setPadding(Tokens.dp(12), Tokens.dp(10), 0, Tokens.dp(10));
+        filterSwitch.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                filterSheet();
+            }
+        });
+        statusRow.addView(filterSwitch);
         sortSwitch = Ui.text(this, "", 13, Tokens.SECONDARY);
         sortSwitch.setPadding(Tokens.dp(12), Tokens.dp(10), 0, Tokens.dp(10));
         sortSwitch.setOnClickListener(new View.OnClickListener() {
@@ -324,12 +357,8 @@ public final class MainActivity extends Activity {
         });
         resultList.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
             @Override public boolean onItemLongClick(android.widget.AdapterView<?> p, View v, int pos, long id) {
-                Search.Result r = results.get(pos);
-                String link = r.magnet != null ? r.magnet : r.torrentUrl != null ? r.torrentUrl : r.directUrl;
-                if (link == null) return false;
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("link", link));
-                toast("Link copied");
+                resultActions(results.get(pos), null);
                 return true;
             }
         });
@@ -511,6 +540,8 @@ public final class MainActivity extends Activity {
         final int seq = ++searchSeq;
         searching = true;
         results.clear();
+        allResults.clear();
+        sourceFilter = null;
         resultAdapter.notifyDataSetChanged();
         emptyBox.removeAllViews();
         updateStatus();
@@ -524,15 +555,14 @@ public final class MainActivity extends Activity {
                     @Override public void run() {
                         if (seq != searchSeq) return;
                         searching = false;
-                        results.addAll(o.results);
-                        Search.sort(results, bySize);
-                        resultAdapter.notifyDataSetChanged();
+                        allResults.addAll(o.results);
+                        applyFilter();
                         resultList.setSelection(0);
                         if (results.isEmpty()) {
                             if (o.offline) showEmpty("No connection. Check the network and try again.", true);
                             else if (o.timedOut && o.answered == 0) showEmpty("The search took too long. The sources did not answer in time.", true);
                             else if (o.answered == 0 && o.asked > 0) showEmpty("The sources could not be reached. Check the connection and try again.", true);
-                            else if (o.asked == 0) showEmpty("Every source for this filter is resting after failing. Check them under Settings, Sources.", true);
+                            else if (o.asked == 0) showEmpty("Every source for this filter is switched off or resting. Check them under Settings, Sources.", true);
                             else if (o.answered < o.asked) showEmpty("Nothing found for \"" + q + "\". Only " + o.answered + " of " + o.asked + " sources answered.", true);
                             else showEmpty("Nothing found for \"" + q + "\".", true);
                         } else {
@@ -578,12 +608,15 @@ public final class MainActivity extends Activity {
             statusLine.setText("");
             sortSwitch.setText("");
         } else {
-            statusLine.setText(results.size() + " results from " + statusLine.getTag() + " sources");
-            sortSwitch.setText(bySize ? "Sorted by size" : "Sorted by downloads");
+            statusLine.setText(sourceFilter != null ? results.size() + " from " + sourceFilter
+                    : results.size() + " results from " + statusLine.getTag() + " sources");
+            sortSwitch.setText(bySize ? "By size" : "By downloads");
         }
+        filterSwitch.setText(!searching && sourcesInResults().size() > 1 ? "Filter" : "");
     }
 
     private void rememberSearch(String q) {
+        if (!engine.prefs.getBoolean("keepHistory", true)) return;
         List<String> list = recentSearches();
         list.remove(q);
         list.add(0, q);
@@ -607,11 +640,34 @@ public final class MainActivity extends Activity {
             hint.setLineSpacing(0, 1.4f);
             hint.setPadding(0, Tokens.dp(10), 0, 0);
             emptyBox.addView(hint);
+            int favs = favourites().size();
+            if (favs > 0) {
+                LinearLayout fr = Ui.row(this, "Favourites", null, String.valueOf(favs), new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        favouritesSheet();
+                    }
+                });
+                fr.setPadding(0, Tokens.dp(10), 0, Tokens.dp(10));
+                LinearLayout.LayoutParams frl = new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP);
+                frl.topMargin = Tokens.dp(18);
+                emptyBox.addView(fr, frl);
+            }
             List<String> recent = recentSearches();
             if (!recent.isEmpty()) {
-                TextView l = Ui.label(this, "Recent");
-                l.setPadding(0, Tokens.dp(28), 0, Tokens.dp(4));
-                emptyBox.addView(l);
+                LinearLayout lr = new LinearLayout(this);
+                lr.setGravity(Gravity.CENTER_VERTICAL);
+                lr.setPadding(0, Tokens.dp(favs > 0 ? 10 : 28), 0, Tokens.dp(4));
+                lr.addView(Ui.label(this, "Recent"), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+                TextView clear = Ui.text(this, "Clear", 13, Tokens.SECONDARY);
+                clear.setPadding(Tokens.dp(16), Tokens.dp(10), 0, Tokens.dp(10));
+                clear.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        engine.prefs.edit().remove("recent").apply();
+                        showEmpty(null, false);
+                    }
+                });
+                lr.addView(clear);
+                emptyBox.addView(lr);
                 for (final String q : recent) {
                     TextView r = Ui.text(this, q, 16, Tokens.NAME);
                     r.setPadding(0, Tokens.dp(13), 0, Tokens.dp(13));
@@ -642,6 +698,197 @@ public final class MainActivity extends Activity {
             });
             emptyBox.addView(again, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
         }
+    }
+
+    // ---------- filter, favourites and result actions ----------
+
+    private List<String> sourcesInResults() {
+        List<String> out = new ArrayList<>();
+        for (Search.Result r : allResults) if (!out.contains(r.source)) out.add(r.source);
+        return out;
+    }
+
+    private void applyFilter() {
+        results.clear();
+        for (Search.Result r : allResults) if (sourceFilter == null || sourceFilter.equals(r.source)) results.add(r);
+        Search.sort(results, bySize);
+        resultAdapter.notifyDataSetChanged();
+        resultList.setSelection(0);
+    }
+
+    private void filterSheet() {
+        final Ui.Sheet s = sheet("Show results from");
+        List<String> names = new ArrayList<>();
+        names.add(null);
+        names.addAll(sourcesInResults());
+        for (final String n : names) {
+            int count = 0;
+            for (Search.Result r : allResults) if (n == null || n.equals(r.source)) count++;
+            boolean on = n == null ? sourceFilter == null : n.equals(sourceFilter);
+            LinearLayout row = Ui.row(this, n == null ? "All sources" : n, null, String.valueOf(count), new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    s.close();
+                    sourceFilter = n;
+                    applyFilter();
+                    updateStatus();
+                }
+            });
+            if (on) ((TextView) row.findViewWithTag("value")).setTextColor(Tokens.CLAY);
+            s.add(row);
+        }
+        s.show();
+    }
+
+    private static String linkOf(Search.Result r) {
+        return r.magnet != null ? r.magnet : r.torrentUrl != null ? r.torrentUrl : r.directUrl;
+    }
+
+    private static String keyOf(Search.Result r) {
+        String l = linkOf(r);
+        return l != null ? l : r.resolve != null ? r.source + ":" + r.resolve : r.source + ":" + r.title;
+    }
+
+    private List<Search.Result> favourites() {
+        List<Search.Result> out = new ArrayList<>();
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(engine.prefs.getString("favourites", "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.getJSONObject(i);
+                Search.Result r = new Search.Result();
+                r.title = o.optString("title");
+                r.detail = o.has("detail") ? o.getString("detail") : null;
+                r.source = o.optString("source");
+                r.type = o.optString("type", Search.ALL);
+                r.size = o.optLong("size", -1);
+                r.downloads = o.optLong("downloads", -1);
+                r.torrentUrl = o.has("torrentUrl") ? o.getString("torrentUrl") : null;
+                r.magnet = o.has("magnet") ? o.getString("magnet") : null;
+                r.directUrl = o.has("directUrl") ? o.getString("directUrl") : null;
+                r.fileName = o.has("fileName") ? o.getString("fileName") : null;
+                r.resolve = o.has("resolve") ? o.getString("resolve") : null;
+                out.add(r);
+            }
+        } catch (Exception e) {
+            // A damaged list reads as empty.
+        }
+        return out;
+    }
+
+    private void saveFavourites(List<Search.Result> list) {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        try {
+            for (Search.Result r : list) {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("title", r.title).put("source", r.source).put("type", r.type).put("size", r.size).put("downloads", r.downloads);
+                o.putOpt("detail", r.detail).putOpt("torrentUrl", r.torrentUrl).putOpt("magnet", r.magnet);
+                o.putOpt("directUrl", r.resolve != null ? null : r.directUrl).putOpt("fileName", r.fileName).putOpt("resolve", r.resolve);
+                arr.put(o);
+            }
+        } catch (Exception e) {
+            return;
+        }
+        engine.prefs.edit().putString("favourites", arr.toString()).apply();
+    }
+
+    private boolean isFavourite(Search.Result r) {
+        for (Search.Result f : favourites()) if (keyOf(f).equals(keyOf(r))) return true;
+        return false;
+    }
+
+    private void setFavourite(Search.Result r, boolean on) {
+        List<Search.Result> list = favourites();
+        for (int i = list.size() - 1; i >= 0; i--) if (keyOf(list.get(i)).equals(keyOf(r))) list.remove(i);
+        if (on) list.add(0, r);
+        saveFavourites(list);
+        toast(on ? "Added to favourites" : "Removed from favourites");
+        if (results.isEmpty() && !searching && emptyBox.getVisibility() == View.VISIBLE && lastQuery.isEmpty()) showEmpty(null, false);
+    }
+
+    /** Long-press menu for one result. after runs when the favourite state changes. */
+    private void resultActions(final Search.Result r, final Runnable after) {
+        final Ui.Sheet s = sheet(r.title);
+        s.message(facts(r));
+        final boolean fav = isFavourite(r);
+        s.add(Ui.row(this, fav ? "Remove from favourites" : "Add to favourites", null, null, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                s.close();
+                setFavourite(r, !fav);
+                if (after != null) after.run();
+            }
+        }));
+        final String link = linkOf(r);
+        if (link != null) {
+            s.add(Ui.row(this, "Copy link", null, null, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    s.close();
+                    ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("link", link));
+                    toast("Link copied");
+                }
+            }));
+            s.add(Ui.row(this, "Share link", null, null, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    s.close();
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link);
+                    try {
+                        startActivity(Intent.createChooser(i, null));
+                    } catch (Exception e) {
+                        toast("No app can share this");
+                    }
+                }
+            }));
+            s.add(Ui.row(this, link.startsWith("magnet:") ? "Open in another torrent app" : "Open in the browser", null, null, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    s.close();
+                    try {
+                        startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, Uri.parse(link)), null));
+                    } catch (Exception e) {
+                        toast("No app can open this");
+                    }
+                }
+            }));
+        }
+        s.show();
+    }
+
+    private void favouritesSheet() {
+        final Ui.Sheet s = sheet("Favourites");
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        s.add(box);
+        final Runnable[] fill = new Runnable[1];
+        fill[0] = new Runnable() {
+            @Override public void run() {
+                box.removeAllViews();
+                List<Search.Result> list = favourites();
+                if (list.isEmpty()) {
+                    box.addView(Ui.text(MainActivity.this, "No favourites yet. Long-press a search result to add one.", 15, Tokens.SECONDARY));
+                    return;
+                }
+                for (final Search.Result r : list) {
+                    LinearLayout row = Ui.row(MainActivity.this, r.title, (r.size > 0 ? Tokens.size(r.size) + DOT : "") + r.source, null, new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            s.close();
+                            openResult(r);
+                        }
+                    });
+                    row.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override public boolean onLongClick(View v) {
+                            resultActions(r, fill[0]);
+                            return true;
+                        }
+                    });
+                    box.addView(row);
+                }
+                box.addView(Ui.button(MainActivity.this, "Delete all favourites", false, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        saveFavourites(new ArrayList<Search.Result>());
+                        fill[0].run();
+                    }
+                }));
+            }
+        };
+        fill[0].run();
+        s.show();
     }
 
     static int healthColour(String label) {
@@ -1126,6 +1373,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == VOICE) {
+            ArrayList<String> said = result == RESULT_OK && data != null ? data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS) : null;
+            if (said != null && !said.isEmpty()) {
+                box.setText(said.get(0));
+                submit(said.get(0));
+            }
+            return;
+        }
         if (code != PICK_FOLDER) return;
         FolderUse use = pendingFolder;
         pendingFolder = null;
@@ -1452,7 +1707,13 @@ public final class MainActivity extends Activity {
                 trackerSheet();
             }
         }));
-        s.add(Ui.row(this, "Sources", "Which search sources are working now", null, new View.OnClickListener() {
+        s.add(Ui.row(this, "Favourites", "Results you saved with a long press", null, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                favouritesSheet();
+            }
+        }));
+        s.add(toggle("Keep search history", "Show recent searches on the first page", "keepHistory", true));
+        s.add(Ui.row(this, "Sources", "Switch sources on or off, and see which are working", null, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 s.close();
                 sourcesSheet();
@@ -1555,7 +1816,7 @@ public final class MainActivity extends Activity {
 
     private void sourcesSheet() {
         final Ui.Sheet s = sheet("Sources");
-        s.message("The app tests each source once a day and after every search. A source that stops answering is rested, then tried again, so searches only wait for the ones that work.");
+        s.message("The app tests each source once a day and after every search. A source that stops answering is rested, then tried again, so searches only wait for the ones that work. Tap a source to switch it off or on.");
         final LinearLayout listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
         s.add(listBox);
@@ -1568,11 +1829,33 @@ public final class MainActivity extends Activity {
                 for (String n : names) {
                     Search.Status st = Search.status(n);
                     boolean page = names.indexOf(n) >= Search.PROVIDERS.size();
-                    String value = st.error == null ? (st.checkedAt == 0 ? "Not tested yet" : "Working") : st.active ? "Slow" : "Resting";
+                    final String name = n;
+                    final boolean off = Search.OFF.contains(n);
+                    String value = off ? "Off" : st.error == null ? (st.checkedAt == 0 ? "Not tested yet" : "Working") : st.active ? "Slow" : "Resting";
                     String detail = st.error != null ? st.error : page ? "Official release page" : null;
-                    LinearLayout row = Ui.row(MainActivity.this, n, detail, value, null);
-                    ((TextView) row.findViewWithTag("value")).setTextColor(st.error == null && st.checkedAt != 0 ? Tokens.SAGE : st.error == null ? Tokens.MUTED : Tokens.KRAFT);
-                    row.setBackground(null);
+                    final Runnable self = this;
+                    final boolean own = isCustom(n);
+                    if (own && detail == null) detail = "Added by you. Long-press to remove";
+                    LinearLayout row = Ui.row(MainActivity.this, n, detail, value, page ? null : new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            if (off) Search.OFF.remove(name); else Search.OFF.add(name);
+                            engine.prefs.edit().putString("sourcesOff", TextUtils.join("\n", Search.OFF)).apply();
+                            self.run();
+                        }
+                    });
+                    ((TextView) row.findViewWithTag("value")).setTextColor(off ? Tokens.MUTED : st.error == null && st.checkedAt != 0 ? Tokens.SAGE : st.error == null ? Tokens.MUTED : Tokens.KRAFT);
+                    if (page) row.setBackground(null);
+                    if (own) row.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override public boolean onLongClick(View v) {
+                            List<String[]> list = customSources();
+                            for (int i = list.size() - 1; i >= 0; i--) if (list.get(i)[0].equals(name)) list.remove(i);
+                            saveCustom(list);
+                            Search.OFF.remove(name);
+                            toast("Removed " + name);
+                            self.run();
+                            return true;
+                        }
+                    });
                     listBox.addView(row);
                 }
             }
@@ -1598,6 +1881,127 @@ public final class MainActivity extends Activity {
             }
         });
         s.add(check);
+        s.add(Ui.button(this, "Add a source", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                s.close();
+                addSourceSheet();
+            }
+        }));
+        s.show();
+    }
+
+    private boolean isCustom(String name) {
+        for (String[] e : customSources()) if (e[0].equals(name)) return true;
+        return false;
+    }
+
+    private List<String[]> customSources() {
+        List<String[]> out = new ArrayList<>();
+        for (String line : engine.prefs.getString("customSources", "").split("\n")) {
+            String[] e = line.split("\t");
+            if (e.length == 2 && !e[0].isEmpty()) out.add(e);
+        }
+        return out;
+    }
+
+    private void saveCustom(List<String[]> list) {
+        StringBuilder sb = new StringBuilder();
+        for (String[] e : list) sb.append(e[0]).append('\t').append(e[1]).append('\n');
+        engine.prefs.edit().putString("customSources", sb.toString()).apply();
+        Search.setCustom(list);
+    }
+
+    private void addSourceSheet() {
+        final Ui.Sheet s = sheet("Add a source");
+        s.message("Give the source a name and its search address. Put %s where the search words go, for example https://example.org/search?q=%s. A feed address works too.");
+        s.message("The app reads that page and lists every magnet link and .torrent link on it. It cannot pass sign-in pages or verification checks. You are responsible for what you add: only add sources whose content you are allowed to download.");
+        final EditText name = field("", false);
+        name.setHint("Name");
+        name.setHintTextColor(Tokens.HINT);
+        name.setSingleLine(true);
+        s.add(name);
+        final EditText url = field("", false);
+        url.setHint("https://example.org/search?q=%s");
+        url.setHintTextColor(Tokens.HINT);
+        url.setSingleLine(true);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP);
+        ul.topMargin = Tokens.dp(10);
+        s.add(url);
+        url.setLayoutParams(ul);
+        s.add(Ui.button(this, "Save", true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String n = name.getText().toString().replace('\t', ' ').replace('\n', ' ').trim();
+                String u = url.getText().toString().trim().replace(" ", "%20");
+                if (n.isEmpty()) {
+                    toast("Give the source a name");
+                    return;
+                }
+                if (!(u.startsWith("http://") || u.startsWith("https://")) || !u.contains("%s")) {
+                    toast("The address must start with http and contain %s");
+                    return;
+                }
+                for (Search.Provider p : Search.PROVIDERS) if (p.name().equalsIgnoreCase(n)) {
+                    toast("That name is already used");
+                    return;
+                }
+                List<String[]> list = customSources();
+                list.add(new String[] {n, u});
+                saveCustom(list);
+                hideSheetKeyboard(url);
+                s.close();
+                sourcesSheet();
+            }
+        }));
+        s.add(Ui.button(this, "Add several at once", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hideSheetKeyboard(url);
+                s.close();
+                bulkSourceSheet();
+            }
+        }));
+        s.show();
+    }
+
+    private void bulkSourceSheet() {
+        final Ui.Sheet s = sheet("Add several sources");
+        s.message("One source per line: the name, then |, then the search address with %s where the search words go.");
+        final EditText lines = field("", false);
+        lines.setHint("First source | https://example.org/search?q=%s\nSecond source | https://example.net/feed?search=%s");
+        lines.setHintTextColor(Tokens.HINT);
+        lines.setMinLines(5);
+        lines.setMaxLines(10);
+        s.add(lines);
+        s.add(Ui.button(this, "Save", true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                List<String[]> list = customSources();
+                int added = 0, skipped = 0;
+                for (String line : lines.getText().toString().split("\n")) {
+                    line = line.trim();
+                    if (line.isEmpty()) continue;
+                    int bar = line.indexOf('|');
+                    String n = bar < 0 ? "" : line.substring(0, bar).replace('\t', ' ').trim();
+                    String u = bar < 0 ? "" : line.substring(bar + 1).trim().replace(" ", "%20");
+                    boolean ok = !n.isEmpty() && (u.startsWith("http://") || u.startsWith("https://")) && u.contains("%s");
+                    for (Search.Provider p : Search.PROVIDERS) if (p.name().equalsIgnoreCase(n)) ok = false;
+                    for (String[] e : list) if (e[0].equalsIgnoreCase(n)) ok = false;
+                    if (ok) {
+                        list.add(new String[] {n, u});
+                        added++;
+                    } else {
+                        skipped++;
+                    }
+                }
+                if (added == 0) {
+                    toast(skipped == 0 ? "Nothing to add" : "No line could be used. Check the format");
+                    return;
+                }
+                saveCustom(list);
+                toast(added + (added == 1 ? " source added" : " sources added") + (skipped > 0 ? ", " + skipped + " skipped" : ""));
+                hideSheetKeyboard(lines);
+                s.close();
+                sourcesSheet();
+            }
+        }));
         s.show();
     }
 }

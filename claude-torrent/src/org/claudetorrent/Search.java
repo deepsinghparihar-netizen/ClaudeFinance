@@ -81,8 +81,10 @@ public final class Search {
     }
 
     public static volatile File cacheDir;
-    public static final List<Provider> PROVIDERS = new ArrayList<>();
+    public static final List<Provider> PROVIDERS = new java.util.concurrent.CopyOnWriteArrayList<>();
     public static final Map<String, Status> STATUS = new ConcurrentHashMap<>();
+    /** Names of sources the user has switched off. They are never asked. */
+    public static final java.util.Set<String> OFF = ConcurrentHashMap.newKeySet();
     private static final ExecutorService POOL = Executors.newFixedThreadPool(8);
     private static final ExecutorService HEALTH = Executors.newCachedThreadPool();
 
@@ -155,7 +157,7 @@ public final class Search {
         Map<Provider, Future<List<Result>>> jobs = new LinkedHashMap<>();
         long now = System.currentTimeMillis();
         for (final Provider p : PROVIDERS) {
-            if (!p.covers(type)) continue;
+            if (!p.covers(type) || OFF.contains(p.name())) continue;
             Status s = status(p.name());
             if (!s.active && now < s.restUntil) continue;
             out.asked++;
@@ -385,6 +387,100 @@ public final class Search {
     static String unescape(String s) {
         return s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&#x27;", "'")
                 .replace("&lt;", "<").replace("&gt;", ">").trim();
+    }
+
+    // ---------- sources the user adds ----------
+
+    /** Replaces the user's own sources. Each entry is {name, address with %s where the search words go}. */
+    public static void setCustom(List<String[]> list) {
+        for (Provider p : PROVIDERS) if (p instanceof Custom) PROVIDERS.remove(p);
+        for (String[] e : list) PROVIDERS.add(new Custom(e[0], e[1]));
+    }
+
+    /**
+     * A source typed in by the user. The address is fetched as a plain page or feed, and every magnet link
+     * and .torrent link found in it becomes a result. Nothing is known about the site beyond its address.
+     */
+    public static final class Custom implements Provider {
+        private static final Pattern MAGNET = Pattern.compile("magnet:\\?xt=urn:btih:[^\"'<>\\s]+", Pattern.CASE_INSENSITIVE);
+        private static final Pattern TORRENT = Pattern.compile("(?:href|url)=[\"']([^\"'<>\\s]+\\.torrent(?:\\?[^\"'<>\\s]*)?)[\"']", Pattern.CASE_INSENSITIVE);
+        private static final Pattern TAG = Pattern.compile("<[^>]+>");
+        private static final Pattern RSS_TITLE = Pattern.compile("<title>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?</title>", Pattern.DOTALL);
+        public final String name, template;
+
+        Custom(String name, String template) {
+            this.name = name;
+            this.template = template;
+        }
+
+        @Override public String name() {
+            return name;
+        }
+
+        @Override public boolean covers(String type) {
+            return true;
+        }
+
+        @Override public void probe() throws IOException {
+            text(template.replace("%s", "test"), 10000, 0);
+        }
+
+        @Override public List<Result> search(String query, String type) throws IOException {
+            String address = template.replace("%s", q(query));
+            String page = text(address, 12000, DAY);
+            List<Result> out = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            Matcher m = MAGNET.matcher(page);
+            while (m.find() && out.size() < 60) {
+                String uri = unescape(m.group());
+                Magnet mg;
+                try {
+                    mg = Magnet.parse(uri);
+                } catch (Exception e) {
+                    continue;
+                }
+                if (!seen.add(Meta.hex(mg.infoHash))) continue;
+                Result r = new Result();
+                r.source = name;
+                r.magnet = uri;
+                r.title = mg.name != null && !mg.name.isEmpty() ? mg.name : nearbyTitle(page, m.start());
+                if (r.title == null) r.title = "Magnet " + Meta.hex(mg.infoHash).substring(0, 12);
+                out.add(r);
+            }
+            m = TORRENT.matcher(page);
+            while (m.find() && out.size() < 60) {
+                String url;
+                try {
+                    url = new java.net.URL(new java.net.URL(address), unescape(m.group(1))).toString();
+                } catch (Exception e) {
+                    continue;
+                }
+                if (!seen.add(url)) continue;
+                Result r = new Result();
+                r.source = name;
+                r.torrentUrl = url;
+                String t = nearbyTitle(page, m.start());
+                if (t == null) {
+                    t = url.substring(url.lastIndexOf('/') + 1).replaceAll("\\.torrent.*$", "");
+                    try {
+                        t = java.net.URLDecoder.decode(t, "UTF-8");
+                    } catch (Exception ignored) { }
+                }
+                r.title = t;
+                out.add(r);
+            }
+            return out;
+        }
+
+        /** In a feed, the item's own title. Otherwise nothing: the magnet's name or the file name is used. */
+        private static String nearbyTitle(String page, int at) {
+            int item = Math.max(page.lastIndexOf("<item", at), page.lastIndexOf("<entry", at));
+            if (item < 0) return null;
+            Matcher t = RSS_TITLE.matcher(page).region(item, at);
+            if (!t.find()) return null;
+            String s = unescape(TAG.matcher(t.group(1)).replaceAll(" ")).replaceAll("\\s+", " ").trim();
+            return s.isEmpty() ? null : s;
+        }
     }
 
     // ---------- Internet Archive ----------

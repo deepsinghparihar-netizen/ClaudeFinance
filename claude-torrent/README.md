@@ -9,12 +9,13 @@ Package: `org.claudetorrent`. Minimum Android 8.0. Target Android 14.
 | Version | Date | Changes |
 | --- | --- | --- |
 | 1.0 | 19 December 2026 | First version. Torrent engine, web seeds, direct downloads, search across four sources, folder picker saving, foreground service. |
+| 1.1 | 23 December 2026 | Favourites. A long-press menu on results with copy, share, open in the browser and open in another torrent app. A source filter on the results line. Sources can be switched off or on. Voice search. Clear and keep-history options for recent searches. Add your own search source by address. |
 
 ## Build
 
 Run `./build.sh`. It looks for aapt2, d8, zipalign, apksigner and android.jar under `~/android-toolchain`. Set `ANDROID_TOOLCHAIN` to use another folder. It needs a JDK for javac and keytool.
 
-The script writes `Claude-Torrent-1.0.apk` in this folder.
+The script writes `Claude-Torrent-1.1.apk` in this folder.
 
 `signing.keystore` signs every version. Keep this file. If it is lost, an update cannot install over the old app and you would have to uninstall first. The first build creates it when it is missing. Its password and alias are both `claudetorrent`. Do not put it in a public repository.
 
@@ -22,7 +23,7 @@ Version 1.0 was built in a Linux cloud container with build-tools 35 and the and
 
 ## Install
 
-Copy the APK to the phone and open it, or run `adb install -r Claude-Torrent-1.0.apk`.
+Copy the APK to the phone and open it, or run `adb install -r Claude-Torrent-1.1.apk`.
 
 ## How to use it
 
@@ -30,7 +31,7 @@ Type in the search box, or paste a magnet link, a .torrent link, a 40 character 
 
 Tap a result to see its files. Untick the files you do not want, then tap Download. The first time, the app asks for a folder through the Android folder picker. After that it offers "Use the same folder" or "Choose another folder". Android does not allow the storage root or the Download folder itself, so pick or create a folder inside one of them.
 
-The Downloads page shows progress, speed and time left. Tap a download for details and actions. Long-press a search result to copy its link. Manage holds Pause all, Resume all and Clear finished.
+The Downloads page shows progress, speed and time left. Tap a download for details and actions. Long-press a search result to add it to Favourites, copy or share its link, or open it in the browser or another torrent app. Filter on the results line shows one source at a time. Speak in the search box takes a voice search. Manage holds Pause all, Resume all and Clear finished.
 
 Settings holds Share while downloading, the upload limit, Wi-Fi only, the number of active downloads, the tracker list and the sources page.
 
@@ -47,9 +48,19 @@ All four sources carry content that is free to share. The app does not search pi
 
 Every URL was confirmed on 19 December 2026. Two were left out because they could not be confirmed. The Linux Mint torrent page returned 404. The Tails listing had no .torrent links.
 
+### Adding your own source
+
+Settings, Sources, Add a source takes a name and a search address. Put `%s` where the search words go, for example `https://example.org/search?q=%s`. A feed address works too.
+
+Add several at once takes one source per line, written as `Name | address`. Lines with no name, no `%s`, or a name already in use are skipped.
+
+The app fetches that address as a plain page and lists every magnet link and .torrent link it finds. It does not run scripts, sign in, or pass verification checks, so a site that shows its links only on a second page or behind a check will give no results. Your sources get the same self-check as the built-in ones. Tap one to switch it off or on. Long-press one to remove it.
+
+The app ships with no extra sources. What you add is your choice and your responsibility.
+
 ### How the sources stay current
 
-The app tests each source once a day and after every search. A source that fails twice is rested for 15 minutes, and the rest grows up to 6 hours while it keeps failing. A rested source is skipped, so one dead site does not slow a search. It comes back by itself when it answers again. Settings, Sources shows the state of each one.
+The app tests each source once a day and after every search. A source that fails twice is rested for 15 minutes, and the rest grows up to 6 hours while it keeps failing. A rested source is skipped, so one dead site does not slow a search. It comes back by itself when it answers again. Settings, Sources shows the state of each one. Tap a source there to switch it off or on.
 
 The release pages are read live, so a new point release appears without an app update. A new major version at a new address needs one line changed in `Sources.java`.
 
